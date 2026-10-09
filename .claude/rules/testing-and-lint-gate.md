@@ -3,7 +3,7 @@ paths: ["**/*.ts", "package.json", "eslint.config.mjs", "vitest.config.ts", ".gi
 ---
 # Gate: build, lint and test pass before work is called done
 
-Run `npm run build && npm run lint && npm test`. Fix every warning. Disabling a rule needs a written reason on that line.
+Run `npm run build && npm run lint && npm test`. These go through `n8n-node`; never call `tsc` or `eslint` directly. Fix every warning. Disabling a rule needs a written reason on that line.
 
 ## Toolchain traps (verified 2026-10-08, @n8n/node-cli 0.51.3)
 
