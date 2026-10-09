@@ -2,13 +2,16 @@ import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
 export class FluentcrmApi implements ICredentialType {
 	name = 'fluentcrmApi';
 
-	displayName = 'Fluentcrm API';
+	displayName = 'FluentCRM API';
+
+	icon: Icon = { light: 'file:../nodes/Fluentcrm/fluentcrm.svg', dark: 'file:../nodes/Fluentcrm/fluentcrm.svg' };
 
 	// Link to your community node's README
 	documentationUrl = 'https://github.com/org/-fluentcrm?tab=readme-ov-file#credentials';

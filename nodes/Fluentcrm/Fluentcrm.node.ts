@@ -6,7 +6,7 @@ export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Fluentcrm',
 		name: 'fluentcrm',
-		icon: { light: 'file:fluentcrm.svg', dark: 'file:fluentcrm.dark.svg' },
+		icon: { light: 'file:fluentcrm.svg', dark: 'file:fluentcrm.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
