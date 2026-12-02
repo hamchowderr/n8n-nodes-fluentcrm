@@ -43,6 +43,21 @@ describe('fluentApiError', () => {
 		expect(error.description).toContain('Turn on event tracking.');
 	});
 
+	it('hides the framework not-found text', () => {
+		const error = fluentApiError(node, 404, {
+			message: 'No query results for model [FluentCrm\\App\\Models\\Company] 99',
+		});
+		expect(error.message).toBe("FluentCRM couldn't find that record");
+	});
+
+	it('uses the vendor message when only error_code comes with it', () => {
+		const error = fluentApiError(node, 422, {
+			message: 'Event Tracker is not enabled',
+			error_code: 'not_enabled',
+		});
+		expect(error.message).toBe('Event Tracker is not enabled');
+	});
+
 	it('does not blame Pro for a missing free route', () => {
 		const error = fluentApiError(node, 404, { code: 'rest_no_route' });
 		expect(error.message).not.toContain('Pro');
