@@ -1,25 +1,31 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
-import { userDescription } from './resources/user';
-import { companyDescription } from './resources/company';
+import { listSearch, loadOptions } from './listSearch';
+import { companyFieldsDescription, companyOperations } from './resources/company';
+import { contactFieldsDescription, contactOperations } from './resources/contact';
+import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
+import { listResource, tagResource } from './resources/segment';
+import { sequenceFields, sequenceOperations } from './resources/sequence';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Fluentcrm',
+		displayName: 'FluentCRM',
 		name: 'fluentcrm',
-		icon: { light: 'file:fluentcrm.svg', dark: 'file:fluentcrm.svg' },
+		icon: { light: 'file:../../icons/fluentcrm.svg', dark: 'file:../../icons/fluentcrm.dark.svg' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Interact with the Fluentcrm API',
+		description: 'Manage contacts, tags, lists and companies in FluentCRM',
 		defaults: {
-			name: 'Fluentcrm',
+			name: 'FluentCRM',
 		},
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'fluentcrmApi', required: true }],
 		requestDefaults: {
-			baseURL: 'https://example.com/wp-json/fluent-crm/v2',
+			// The credential turns these relative paths into the site's REST URL.
+			ignoreHttpStatusErrors: true,
+			returnFullResponse: true,
 			headers: {
 				Accept: 'application/json',
 				'Content-Type': 'application/json',
@@ -32,19 +38,29 @@ export class Fluentcrm implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
-					{
-						name: 'User',
-						value: 'user',
-					},
-					{
-						name: 'Company',
-						value: 'company',
-					},
+					{ name: 'Company', value: 'company' },
+					{ name: 'Contact', value: 'contact' },
+					{ name: 'Contact Note', value: 'contactNote' },
+					{ name: 'Email Sequence', value: 'sequence' },
+					{ name: 'List', value: 'list' },
+					{ name: 'Tag', value: 'tag' },
 				],
-				default: 'user',
+				default: 'contact',
 			},
-			...userDescription,
-			...companyDescription,
+			contactOperations,
+			...contactFieldsDescription,
+			contactNoteOperations,
+			...contactNoteFields,
+			tagResource.operations,
+			...tagResource.fields,
+			listResource.operations,
+			...listResource.fields,
+			companyOperations,
+			...companyFieldsDescription,
+			sequenceOperations,
+			...sequenceFields,
 		],
 	};
+
+	methods = { listSearch, loadOptions };
 }

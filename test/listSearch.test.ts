@@ -1,0 +1,63 @@
+import type { IDataObject, ILoadOptionsFunctions, INode } from 'n8n-workflow';
+import { describe, expect, it, vi } from 'vitest';
+import { listSearch, loadOptions } from '../nodes/Fluentcrm/listSearch';
+
+const node: INode = {
+	id: 'node-1',
+	name: 'FluentCRM',
+	type: 'n8n-nodes-fluentcrm.fluentcrm',
+	typeVersion: 1,
+	position: [0, 0],
+	parameters: {},
+};
+
+function loader(bodies: unknown[]) {
+	const request = vi.fn();
+	for (const body of bodies) request.mockResolvedValueOnce({ statusCode: 200, body });
+	const partial: Partial<ILoadOptionsFunctions> = {
+		getNode: () => node,
+		helpers: { httpRequestWithAuthentication: request } as unknown as ILoadOptionsFunctions['helpers'],
+	};
+	return { ctx: partial as ILoadOptionsFunctions, request };
+}
+
+const qsOf = (call: unknown[]) => ((call[1] as IDataObject).qs ?? {}) as IDataObject;
+
+describe('listSearch', () => {
+	it('labels contacts by name and email and pages on', async () => {
+		const { ctx, request } = loader([
+			{
+				subscribers: {
+					data: [{ id: 3, first_name: 'Ada', last_name: 'L', email: 'ada@example.com' }],
+					last_page: 2,
+				},
+			},
+		]);
+		const out = await listSearch.searchContacts.call(ctx, 'ada');
+		expect(out.results).toEqual([{ name: 'Ada L (ada@example.com)', value: '3' }]);
+		expect(out.paginationToken).toBe('2');
+		expect(qsOf(request.mock.calls[0])).toMatchObject({ search: 'ada', page: 1 });
+	});
+
+	it('stops on the last page', async () => {
+		const { ctx } = loader([{ tags: { data: [{ id: 1, title: 'VIP' }], last_page: 2 } }]);
+		const out = await listSearch.searchTags.call(ctx, undefined, '2');
+		expect(out.paginationToken).toBeUndefined();
+	});
+});
+
+describe('loadOptions', () => {
+	it('sorts tags by name', async () => {
+		const { ctx } = loader([{ tags: { data: [{ id: 2, title: 'b' }, { id: 1, title: 'a' }] } }]);
+		const out = await loadOptions.getTags.call(ctx);
+		expect(out.map((o) => o.name)).toEqual(['a', 'b']);
+	});
+
+	it('maps custom fields to their slugs', async () => {
+		const { ctx } = loader([
+			{ fields: [{ label: 'Company Size', slug: 'company_size', type: 'number' }, { label: 'x' }] },
+		]);
+		const out = await loadOptions.getCustomFields.call(ctx);
+		expect(out).toEqual([{ name: 'Company Size', value: 'company_size', description: 'Type: number' }]);
+	});
+});

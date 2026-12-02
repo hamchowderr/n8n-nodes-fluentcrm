@@ -1,0 +1,383 @@
+import type {
+	DeclarativeRestApiSettings,
+	IDataObject,
+	IExecutePaginationFunctions,
+	IExecuteSingleFunctions,
+	IHttpRequestMethods,
+	IHttpRequestOptions,
+	IN8nHttpFullResponse,
+	INodeExecutionData,
+	IDisplayOptions,
+	INodeProperties,
+	JsonObject,
+	INodePropertyOptions,
+	PostReceiveAction,
+	PreSendAction,
+} from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { pathSegment } from './connection';
+import { failureInSuccess, fluentApiError } from './errors';
+import { fluentApiRequest, getPath } from './transport';
+
+/**
+ * Declarative routing helpers. Every operation's routing is built with
+ * `operationRouting()`, so every request gets the same path handling,
+ * error mapping and response unwrapping. Template: copy as-is to other
+ * Fluent plugin packages.
+ */
+
+export const PAGE_SIZE = 100;
+
+export interface OperationSpec {
+	method: IHttpRequestMethods;
+	/** Endpoint path with `{parameterName}` tokens, e.g. `/subscribers/{contactId}/notes`. */
+	path: string;
+	/** The route comes from the Pro add-on. */
+	pro?: boolean;
+	/** Where the record (or list of records) sits in the response, e.g. `subscriber` or `subscribers.data`. */
+	rootProperty?: string;
+	/** Replace the response with `{ deleted: true }`. */
+	deleted?: boolean;
+	/** Fields kept when the 'Simplify' parameter is on. */
+	simplifyFields?: string[];
+	/** Extra preSend steps, run after path parameters are resolved. */
+	preSend?: PreSendAction[];
+	/** Extra postReceive steps, run after unwrapping and simplifying. */
+	postReceive?: PostReceiveAction[];
+}
+
+function itemIndexOf(context: IExecuteSingleFunctions): number {
+	try {
+		return context.getItemIndex();
+	} catch {
+		return 0;
+	}
+}
+
+interface ResourceLocatorValue {
+	__rl?: boolean;
+	mode?: string;
+	value?: unknown;
+}
+
+/** Looks up a contact's ID from its email. */
+export async function contactIdFromEmail(
+	this: IExecuteSingleFunctions,
+	email: string,
+): Promise<string> {
+	const itemIndex = itemIndexOf(this);
+	const trimmed = email.trim();
+	if (!/^[^\s@]+@[^\s@]+$/.test(trimmed)) {
+		throw new NodeOperationError(this.getNode(), `'${email}' in 'Contact' isn't an email address`, {
+			description: "Enter the contact's email address, or switch 'Contact' to By ID.",
+			itemIndex,
+		});
+	}
+	try {
+		const response = await fluentApiRequest.call(
+			this,
+			'GET',
+			'/subscribers/0',
+			{ get_by_email: trimmed },
+			undefined,
+			{ expectKey: 'subscriber', itemIndex },
+		);
+		const id = getPath(response, 'subscriber.id');
+		if (id !== undefined && id !== null) return String(id);
+	} catch (error) {
+		if (!(error instanceof NodeApiError)) {
+			throw new NodeOperationError(this.getNode(), error as Error, { itemIndex });
+		}
+		// 404 and 422 mean "no such contact"; anything else is passed on as it is.
+		if (error.httpCode !== '404' && error.httpCode !== '422') {
+			throw new NodeApiError(this.getNode(), (error.cause ?? {}) as JsonObject, {
+				message: error.message,
+				description: error.description ?? undefined,
+				httpCode: error.httpCode ?? undefined,
+				itemIndex,
+			});
+		}
+	}
+	throw new NodeOperationError(this.getNode(), `No contact has the email '${trimmed}' in 'Contact'`, {
+		description: 'Check the email address, or create the contact first.',
+		itemIndex,
+	});
+}
+
+/**
+ * Resolves one ID parameter to a path segment. A Contact resource locator in
+ * "By Email" mode is looked up and turned into the contact's ID.
+ */
+export async function resolveIdParameter(
+	this: IExecuteSingleFunctions,
+	name: string,
+): Promise<string> {
+	const raw = this.getNodeParameter(name, undefined, { extractValue: false }) as
+		| ResourceLocatorValue
+		| string
+		| number
+		| undefined;
+	const isLocator = typeof raw === 'object' && raw !== null;
+	let value: unknown = isLocator ? this.getNodeParameter(name, undefined, { extractValue: true }) : raw;
+	if (isLocator && (raw as ResourceLocatorValue).mode === 'email') {
+		value = await contactIdFromEmail.call(this, String(value ?? ''));
+	}
+	return toSegment(this, name, value);
+}
+
+function toSegment(context: IExecuteSingleFunctions, name: string, value: unknown): string {
+	try {
+		return pathSegment(value);
+	} catch {
+		throw new NodeOperationError(context.getNode(), `'${String(value ?? '')}' isn't a valid ID`, {
+			description: `Choose a record from the list or enter its ID in the '${name}' parameter.`,
+			itemIndex: itemIndexOf(context),
+		});
+	}
+}
+
+/**
+ * Replaces `{parameterName}` tokens in `template` with resolved IDs. On
+ * `GET /subscribers/{contactId}` with a contact chosen by email, the email
+ * lookup is done by the same request (`get_by_email`) instead of a second one.
+ */
+export async function resolvePath(
+	this: IExecuteSingleFunctions,
+	template: string,
+	method: IHttpRequestMethods = 'GET',
+): Promise<{ url: string; qs: IDataObject }> {
+	const tokens = Array.from(template.matchAll(/\{(\w+)\}/g)).map((match) => match[1]);
+	let url = template;
+	const qs: IDataObject = {};
+	for (const name of tokens) {
+		const raw = this.getNodeParameter(name, undefined, { extractValue: false }) as
+			| ResourceLocatorValue
+			| undefined;
+		let segment: string;
+		if (
+			typeof raw === 'object' &&
+			raw !== null &&
+			raw.mode === 'email' &&
+			template === `/subscribers/{${name}}` &&
+			method === 'GET'
+		) {
+			const email = String(this.getNodeParameter(name, undefined, { extractValue: true }) ?? '');
+			qs.get_by_email = email.trim();
+			segment = '0';
+		} else {
+			segment = await resolveIdParameter.call(this, name);
+		}
+		url = url.replace(`{${name}}`, segment);
+	}
+	return { url, qs };
+}
+
+/** preSend: resolves the `{parameterName}` tokens in the request URL. */
+export const resolvePathParameters: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const template = String(requestOptions.url ?? '');
+	if (!/\{\w+\}/.test(template)) return requestOptions;
+	const { url, qs } = await resolvePath.call(this, template, requestOptions.method ?? 'GET');
+	return { ...requestOptions, url, qs: { ...((requestOptions.qs as IDataObject) ?? {}), ...qs } };
+};
+
+/**
+ * preSend factory: FluentCRM requires `key` on some updates (a tag's title, a
+ * company's name). When the user left it out, the current value is read first
+ * so that the update only changes what the user set.
+ */
+export function keepCurrentValue(
+	getPathTemplate: string,
+	rootProperty: string,
+	bodyPath: string,
+	key: string,
+): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const body = { ...((requestOptions.body as IDataObject) ?? {}) };
+		const target = (bodyPath ? ((body[bodyPath] as IDataObject) ?? {}) : body) as IDataObject;
+		if (target[key] !== undefined && target[key] !== '') return requestOptions;
+		const { url, qs } = await resolvePath.call(this, getPathTemplate);
+		const response = await fluentApiRequest.call(this, 'GET', url, qs, undefined, {
+			itemIndex: itemIndexOf(this),
+		});
+		const record = getPath(response, rootProperty) as IDataObject | undefined;
+		const next = { ...target, [key]: record?.[key] };
+		return { ...requestOptions, body: bodyPath ? { ...body, [bodyPath]: next } : next };
+	};
+}
+
+/**
+ * postReceive factory: for endpoints whose response doesn't hold the record
+ * (tag and list updates), reads the record again and returns it.
+ */
+export function refetch(getPathTemplate: string, rootProperty = ''): PostReceiveAction {
+	return async function (this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
+		const { url, qs } = await resolvePath.call(this, getPathTemplate);
+		const response = await fluentApiRequest.call(this, 'GET', url, qs, undefined, {
+			itemIndex: itemIndexOf(this),
+		});
+		const record = getPath(response, rootProperty);
+		return record && typeof record === 'object' ? [{ json: record as IDataObject }] : [];
+	};
+}
+
+/** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
+export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>): PostReceiveAction {
+	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
+	return async function (
+		this: IExecuteSingleFunctions,
+		items: INodeExecutionData[],
+		response: IN8nHttpFullResponse,
+	): Promise<INodeExecutionData[]> {
+		const itemIndex = itemIndexOf(this);
+		if (response.statusCode >= 300) {
+			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
+				pro: spec.pro,
+				itemIndex,
+			});
+		}
+		const failure = failureInSuccess(response.body, expectKey);
+		if (failure) {
+			throw new NodeApiError(this.getNode(), (response.body ?? {}) as JsonObject, {
+				message: `${failure} [item ${itemIndex}]`,
+				description: 'Check the node parameters and run the node again.',
+				itemIndex,
+			});
+		}
+		return items;
+	};
+}
+
+/** postReceive factory: returns the record, or one item per record, found at `path`. */
+export function unwrap(path: string): PostReceiveAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		items: INodeExecutionData[],
+	): Promise<INodeExecutionData[]> {
+		const value = getPath(items[0]?.json, path);
+		if (Array.isArray(value)) return value.map((json) => ({ json: json as IDataObject }));
+		if (value && typeof value === 'object') return [{ json: value as IDataObject }];
+		return [];
+	};
+}
+
+/** postReceive factory: keeps only `fields` when the 'Simplify' parameter is on. */
+export function simplify(fields: string[]): PostReceiveAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		items: INodeExecutionData[],
+	): Promise<INodeExecutionData[]> {
+		if (!(this.getNodeParameter('simplify', false) as boolean)) return items;
+		return items.map((item) => {
+			const json: IDataObject = {};
+			for (const field of fields) {
+				if (item.json[field] !== undefined) json[field] = item.json[field];
+			}
+			return { ...item, json };
+		});
+	};
+}
+
+/** postReceive: replaces the response with `{ deleted: true }` (n8n UX guidelines). */
+export const markDeleted: PostReceiveAction = async function (): Promise<INodeExecutionData[]> {
+	return [{ json: { deleted: true } }];
+};
+
+/**
+ * Pagination for 'Return All': requests `page` 1, 2, … with `per_page` in the
+ * query string until a page comes back short.
+ */
+export async function paginateAll(
+	this: IExecutePaginationFunctions,
+	requestData: DeclarativeRestApiSettings.ResultOptions,
+): Promise<INodeExecutionData[]> {
+	const results: INodeExecutionData[] = [];
+	for (let page = 1; page <= 10_000; page++) {
+		const pageItems = await this.makeRoutingRequest({
+			...requestData,
+			options: {
+				...requestData.options,
+				qs: { ...(requestData.options.qs ?? {}), page, per_page: PAGE_SIZE },
+			},
+		});
+		results.push(...pageItems);
+		if (pageItems.length < PAGE_SIZE) break;
+	}
+	return results;
+}
+
+/** Builds the `routing` for one operation option. */
+export function operationRouting(spec: OperationSpec): INodePropertyOptions['routing'] {
+	const postReceive: PostReceiveAction[] = [checkResponse(spec)];
+	if (spec.deleted) {
+		postReceive.push(markDeleted);
+	} else if (spec.rootProperty) {
+		postReceive.push(unwrap(spec.rootProperty));
+	}
+	if (spec.simplifyFields) postReceive.push(simplify(spec.simplifyFields));
+	postReceive.push(...(spec.postReceive ?? []));
+
+	return {
+		request: { method: spec.method, url: spec.path },
+		send: { preSend: [resolvePathParameters, ...(spec.preSend ?? [])] },
+		output: { postReceive },
+	};
+}
+
+/** 'Return All' + 'Limit' for a Get Many operation. */
+export function getManyFields(show: NonNullable<IDisplayOptions['show']>): INodeProperties[] {
+	return [
+		{
+			displayName: 'Return All',
+			name: 'returnAll',
+			type: 'boolean',
+			displayOptions: { show },
+			default: false,
+			description: 'Whether to return all results or only up to a given limit',
+			routing: {
+				send: { paginate: '={{ $value }}' },
+				operations: { pagination: paginateAll },
+			},
+		},
+		{
+			displayName: 'Limit',
+			name: 'limit',
+			type: 'number',
+			displayOptions: { show: { ...show, returnAll: [false] } },
+			typeOptions: { minValue: 1 },
+			default: 50,
+			description: 'Max number of results to return',
+			routing: {
+				send: { type: 'query', property: 'per_page' },
+				output: { maxResults: '={{ $value }}' },
+			},
+		},
+	];
+}
+
+/** The 'Simplify' toggle (n8n UX guidelines: exact name and description). */
+export function simplifyField(show: NonNullable<IDisplayOptions['show']>): INodeProperties {
+	return {
+		displayName: 'Simplify',
+		name: 'simplify',
+		type: 'boolean',
+		displayOptions: { show },
+		default: true,
+		description: 'Whether to return a simplified version of the response instead of the raw data',
+	};
+}
+
+/** preSend factory: merges fixed values into the request body. */
+export function addToBody(values: IDataObject): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		return { ...requestOptions, body: { ...((requestOptions.body as IDataObject) ?? {}), ...values } };
+	};
+}

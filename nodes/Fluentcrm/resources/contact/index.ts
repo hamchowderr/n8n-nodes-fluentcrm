@@ -1,0 +1,336 @@
+import type { INodeProperties } from 'n8n-workflow';
+import {
+	CONTACT_SIMPLE_FIELDS,
+	contactLocator,
+	contactStatusOptions,
+} from '../../shared/descriptions';
+import { addToBody, getManyFields, operationRouting, simplifyField } from '../../shared/routing';
+import { contactFields } from './fields';
+import { syncSegments, upsertResult } from './hooks';
+
+const show = (operation: string[]) => ({ resource: ['contact'], operation });
+
+/** Statuses FluentCRM accepts when a contact is created (no 'transactional'). */
+const createStatusOptions = contactStatusOptions.filter((o) => o.value !== 'transactional');
+
+const segmentPicker = (
+	displayName: string,
+	name: 'tags' | 'lists',
+	method: string,
+	operations: string[],
+): INodeProperties => ({
+	displayName,
+	name,
+	type: 'multiOptions',
+	typeOptions: { loadOptionsMethod: method },
+	required: true,
+	default: [],
+	displayOptions: { show: show(operations) },
+	description:
+		'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+});
+
+export const contactOperations: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['contact'] } },
+	options: [
+		{
+			name: 'Add Tags',
+			value: 'addTags',
+			action: 'Add tags to contact',
+			description: 'Add one or more tags to a contact',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/sync-segments',
+				rootProperty: 'subscribers',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+				preSend: [syncSegments('tags', 'attach')],
+			}),
+		},
+		{
+			name: 'Add to Lists',
+			value: 'addToLists',
+			action: 'Add contact to lists',
+			description: 'Add a contact to one or more lists',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/sync-segments',
+				rootProperty: 'subscribers',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+				preSend: [syncSegments('lists', 'attach')],
+			}),
+		},
+		{
+			name: 'Create',
+			value: 'create',
+			action: 'Create contact',
+			description: 'Add a new contact',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers',
+				rootProperty: 'contact',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Create or Update',
+			value: 'upsert',
+			action: 'Create or update contact',
+			description: 'Create a new record, or update the current one if it already exists (upsert)',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/bulk-add-update',
+				preSend: [addToBody({ force_update: true })],
+				postReceive: [upsertResult],
+			}),
+		},
+		{
+			name: 'Delete',
+			value: 'delete',
+			action: 'Delete contact',
+			description: 'Permanently remove a contact',
+			routing: operationRouting({ method: 'DELETE', path: '/subscribers/{contactId}', deleted: true }),
+		},
+		{
+			name: 'Get',
+			value: 'get',
+			action: 'Get contact',
+			description: 'Retrieve a contact by ID or email',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}',
+				rootProperty: 'subscriber',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Get Many',
+			value: 'getAll',
+			action: 'Get many contacts',
+			description: 'List contacts, with optional filters',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers',
+				rootProperty: 'subscribers.data',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Remove From Lists',
+			value: 'removeFromLists',
+			action: 'Remove contact from lists',
+			description: 'Remove a contact from one or more lists',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/sync-segments',
+				rootProperty: 'subscribers',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+				preSend: [syncSegments('lists', 'detach')],
+			}),
+		},
+		{
+			name: 'Remove Tags',
+			value: 'removeTags',
+			action: 'Remove tags from contact',
+			description: 'Remove one or more tags from a contact',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/sync-segments',
+				rootProperty: 'subscribers',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+				preSend: [syncSegments('tags', 'detach')],
+			}),
+		},
+		{
+			name: 'Update',
+			value: 'update',
+			action: 'Update contact',
+			description: "Change a contact's details, tags and lists",
+			routing: operationRouting({
+				method: 'PUT',
+				path: '/subscribers/{contactId}',
+				rootProperty: 'contact',
+				simplifyFields: CONTACT_SIMPLE_FIELDS,
+			}),
+		},
+	],
+	default: 'create',
+};
+
+export const contactFieldsDescription: INodeProperties[] = [
+	{
+		...contactLocator,
+		displayOptions: {
+			show: show(['addTags', 'addToLists', 'delete', 'get', 'removeFromLists', 'removeTags', 'update']),
+		},
+	},
+
+	// Create
+	{
+		displayName: 'Email',
+		name: 'email',
+		type: 'string',
+		placeholder: 'e.g. nathan@example.com',
+		required: true,
+		default: '',
+		displayOptions: { show: show(['create']) },
+		routing: { send: { type: 'body', property: 'email' } },
+	},
+	{
+		displayName: 'Status',
+		name: 'status',
+		type: 'options',
+		options: createStatusOptions,
+		required: true,
+		default: 'subscribed',
+		description: "The contact's subscription status",
+		displayOptions: { show: show(['create']) },
+		routing: { send: { type: 'body', property: 'status' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: show(['create']) },
+		options: contactFields('', { tags: 'tags', lists: 'lists' }, false),
+	},
+
+	// Create or Update
+	{
+		displayName: 'Email',
+		name: 'email',
+		type: 'string',
+		placeholder: 'e.g. nathan@example.com',
+		required: true,
+		default: '',
+		description: 'The contact with this email is updated; if there is none, a contact is created',
+		displayOptions: { show: show(['upsert']) },
+		routing: { send: { type: 'body', property: 'contacts[0].email' } },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: show(['upsert']) },
+		options: contactFields('contacts[0].', { tags: 'tags', lists: 'lists' }, true),
+	},
+
+	// Update
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: show(['update']) },
+		options: [
+			{
+				displayName: 'Email',
+				name: 'email',
+				type: 'string',
+				placeholder: 'e.g. nathan@example.com',
+				default: '',
+				routing: { send: { type: 'body', property: 'subscriber.email' } },
+			} as INodeProperties,
+			...contactFields('subscriber.', { tags: 'attach_tags', lists: 'attach_lists' }, true),
+		].sort((a, b) => a.displayName.localeCompare(b.displayName)),
+	},
+
+	// Tags and lists
+	segmentPicker('Tag Names or IDs', 'tags', 'getTags', ['addTags', 'removeTags']),
+	segmentPicker('List Names or IDs', 'lists', 'getLists', ['addToLists', 'removeFromLists']),
+
+	// Get Many
+	...getManyFields(show(['getAll'])),
+	{
+		displayName: 'Filters',
+		name: 'filters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: show(['getAll']) },
+		options: [
+			{
+				displayName: 'List Names or IDs',
+				name: 'lists',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getLists' },
+				default: [],
+				description:
+					'Only contacts in these lists. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				routing: { send: { type: 'query', property: 'lists' } },
+			},
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. nathan',
+				description: 'Matches first name, last name or email',
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+			{
+				displayName: 'Statuses',
+				name: 'statuses',
+				type: 'multiOptions',
+				options: contactStatusOptions,
+				default: [],
+				routing: { send: { type: 'query', property: 'statuses' } },
+			},
+			{
+				displayName: 'Tag Names or IDs',
+				name: 'tags',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getTags' },
+				default: [],
+				description:
+					'Only contacts with these tags. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				routing: { send: { type: 'query', property: 'tags' } },
+			},
+		],
+	},
+	{
+		displayName: 'Sort',
+		name: 'sort',
+		type: 'collection',
+		placeholder: 'Add Sort',
+		default: {},
+		displayOptions: { show: show(['getAll']) },
+		options: [
+			{
+				displayName: 'Sort By',
+				name: 'sortBy',
+				type: 'options',
+				options: [
+					{ name: 'Created At', value: 'created_at' },
+					{ name: 'Email', value: 'email' },
+					{ name: 'First Name', value: 'first_name' },
+					{ name: 'ID', value: 'id' },
+					{ name: 'Last Name', value: 'last_name' },
+					{ name: 'Updated At', value: 'updated_at' },
+				],
+				default: 'id',
+				routing: { send: { type: 'query', property: 'sort_by' } },
+			},
+			{
+				displayName: 'Sort Order',
+				name: 'sortOrder',
+				type: 'options',
+				options: [
+					{ name: 'Ascending', value: 'ASC' },
+					{ name: 'Descending', value: 'DESC' },
+				],
+				default: 'DESC',
+				routing: { send: { type: 'query', property: 'sort_type' } },
+			},
+		],
+	},
+	simplifyField(show(['create', 'get', 'getAll', 'update', 'addTags', 'addToLists', 'removeTags', 'removeFromLists'])),
+];

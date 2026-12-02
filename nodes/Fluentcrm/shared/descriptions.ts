@@ -1,0 +1,109 @@
+import type { INodeProperties } from 'n8n-workflow';
+
+/**
+ * A resource locator with a searchable list mode, an ID mode and, for
+ * contacts, an email mode. The modes are written inline so the linter sees
+ * them as locator modes.
+ */
+function locator(
+	displayName: string,
+	name: string,
+	searchListMethod: string,
+	withEmail = false,
+): INodeProperties {
+	return {
+		displayName,
+		name,
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		required: true,
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				placeholder: `Select a ${displayName.toLowerCase()}...`,
+				typeOptions: { searchListMethod, searchable: true },
+			},
+			{
+				displayName: 'By ID',
+				name: 'id',
+				type: 'string',
+				placeholder: 'e.g. 42',
+				validation: [
+					{
+						type: 'regex',
+						properties: { regex: '^[0-9]+$', errorMessage: 'Enter a number, e.g. 42' },
+					},
+				],
+			},
+			...(withEmail
+				? [
+						{
+							displayName: 'By Email',
+							name: 'email',
+							type: 'string' as const,
+							placeholder: 'e.g. nathan@example.com',
+							validation: [
+								{
+									type: 'regex' as const,
+									properties: {
+										regex: '^[^\\s@]+@[^\\s@]+$',
+										errorMessage: 'Enter an email address',
+									},
+								},
+							],
+						},
+					]
+				: []),
+		],
+	};
+}
+
+export const contactLocator = locator('Contact', 'contactId', 'searchContacts', true);
+export const tagLocator = locator('Tag', 'tagId', 'searchTags');
+export const listLocator = locator('List', 'listId', 'searchLists');
+export const companyLocator = locator('Company', 'companyId', 'searchCompanies');
+export const sequenceLocator = locator('Email Sequence', 'sequenceId', 'searchSequences');
+
+export const contactStatusOptions = [
+	{ name: 'Bounced', value: 'bounced' },
+	{ name: 'Complained', value: 'complained' },
+	{ name: 'Pending', value: 'pending' },
+	{ name: 'Subscribed', value: 'subscribed' },
+	{ name: 'Transactional', value: 'transactional' },
+	{ name: 'Unsubscribed', value: 'unsubscribed' },
+];
+
+export const contactTypeOptions = [
+	{ name: 'Customer', value: 'customer' },
+	{ name: 'Lead', value: 'lead' },
+];
+
+/** Fields kept by 'Simplify' for contacts: the ten most used, most used first. */
+export const CONTACT_SIMPLE_FIELDS = [
+	'id',
+	'email',
+	'first_name',
+	'last_name',
+	'status',
+	'contact_type',
+	'phone',
+	'country',
+	'created_at',
+	'updated_at',
+];
+
+/** Fields kept by 'Simplify' for companies. */
+export const COMPANY_SIMPLE_FIELDS = [
+	'id',
+	'name',
+	'email',
+	'phone',
+	'website',
+	'industry',
+	'type',
+	'country',
+	'contacts_count',
+	'created_at',
+];

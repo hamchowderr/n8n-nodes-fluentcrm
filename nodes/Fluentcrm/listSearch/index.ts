@@ -1,0 +1,87 @@
+import type {
+	IDataObject,
+	ILoadOptionsFunctions,
+	INodeListSearchItems,
+	INodeListSearchResult,
+	INodePropertyOptions,
+} from 'n8n-workflow';
+import { fluentApiRequest, fluentApiRequestAllItems, getPath } from '../shared/transport';
+
+const SEARCH_PAGE_SIZE = 50;
+
+/** One list-search method per searchable FluentCRM list endpoint. */
+function makeSearch(
+	endpoint: string,
+	dataPath: string,
+	label: (record: IDataObject) => string,
+	extraQs: IDataObject = {},
+	pro = false,
+) {
+	return async function (
+		this: ILoadOptionsFunctions,
+		filter?: string,
+		paginationToken?: string,
+	): Promise<INodeListSearchResult> {
+		const page = paginationToken ? Number(paginationToken) : 1;
+		const qs: IDataObject = { ...extraQs, page, per_page: SEARCH_PAGE_SIZE };
+		if (filter) qs.search = filter;
+		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, { pro });
+		const records = getPath(response, dataPath);
+		const list = Array.isArray(records) ? (records as IDataObject[]) : [];
+		const results: INodeListSearchItems[] = list.map((record) => ({
+			name: label(record),
+			value: String(record.id),
+		}));
+		const lastPage = Number(getPath(response, `${dataPath.split('.')[0]}.last_page`) ?? page);
+		return { results, paginationToken: page < lastPage ? String(page + 1) : undefined };
+	};
+}
+
+function contactLabel(record: IDataObject): string {
+	const name = [record.first_name, record.last_name].filter(Boolean).join(' ');
+	return name ? `${name} (${String(record.email)})` : String(record.email);
+}
+
+export const listSearch = {
+	searchContacts: makeSearch('/subscribers', 'subscribers.data', contactLabel),
+	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
+	searchLists: makeSearch('/lists', 'lists.data', (r) => String(r.title), { exclude_counts: 1 }),
+	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name)),
+	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, true),
+};
+
+async function allOptions(
+	this: ILoadOptionsFunctions,
+	endpoint: string,
+	dataPath: string,
+): Promise<INodePropertyOptions[]> {
+	const records = await fluentApiRequestAllItems.call(this, endpoint, dataPath, {
+		exclude_counts: 1,
+	});
+	return records
+		.map((record) => ({ name: String(record.title), value: Number(record.id) }))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const loadOptions = {
+	async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await allOptions.call(this, '/tags', 'tags.data');
+	},
+	async getLists(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await allOptions.call(this, '/lists', 'lists.data');
+	},
+	/** Contact custom fields; the value is the field's slug, the key FluentCRM stores it under. */
+	async getCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const response = await fluentApiRequest.call(this, 'GET', '/custom-fields/contacts');
+		const fields = getPath(response, 'fields');
+		const list = Array.isArray(fields) ? (fields as IDataObject[]) : [];
+		return list
+			.filter((field) => field.slug)
+			.map((field) => ({
+				name: String(field.label ?? field.slug),
+				value: String(field.slug),
+				description: field.type ? `Type: ${String(field.type)}` : undefined,
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	},
+};
