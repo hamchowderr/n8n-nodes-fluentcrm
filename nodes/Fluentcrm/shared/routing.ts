@@ -43,6 +43,8 @@ export interface OperationSpec {
 	 * (404 or 422, not a missing route) into no output items instead of an error.
 	 */
 	notFoundParameter?: string;
+	/** Extra advice added to the description of a 400 or 422 answer, e.g. a setting the route needs. */
+	hint?: string;
 	/** Fields kept when the 'Simplify' parameter is on. */
 	simplifyFields?: string[];
 	/** Extra preSend steps, run after path parameters are resolved. */
@@ -233,7 +235,7 @@ export function refetch(getPathTemplate: string, rootProperty = ''): PostReceive
 
 /** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
 export function checkResponse(
-	spec: Pick<OperationSpec, 'pro' | 'rootProperty' | 'notFoundParameter'>,
+	spec: Pick<OperationSpec, 'pro' | 'rootProperty' | 'notFoundParameter' | 'hint'>,
 ): PostReceiveAction {
 	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
 	return async function (
@@ -254,6 +256,7 @@ export function checkResponse(
 			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
 				pro: spec.pro,
 				itemIndex,
+				hint: spec.hint,
 			});
 		}
 		const failure = failureInSuccess(response.body, expectKey);
