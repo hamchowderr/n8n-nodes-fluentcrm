@@ -54,12 +54,13 @@ async function allOptions(
 	this: ILoadOptionsFunctions,
 	endpoint: string,
 	dataPath: string,
+	labelKey = 'title',
 ): Promise<INodePropertyOptions[]> {
 	const records = await fluentApiRequestAllItems.call(this, endpoint, dataPath, {
 		exclude_counts: 1,
 	});
 	return records
-		.map((record) => ({ name: String(record.title), value: Number(record.id) }))
+		.map((record) => ({ name: String(record[labelKey]), value: Number(record.id) }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -69,6 +70,9 @@ export const loadOptions = {
 	},
 	async getLists(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/lists', 'lists.data');
+	},
+	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await allOptions.call(this, '/companies', 'companies.data', 'name');
 	},
 	/** Contact custom fields; the value is the field's slug, the key FluentCRM stores it under. */
 	async getCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

@@ -8,14 +8,20 @@ import type {
 	PreSendAction,
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
-import { resolveIdParameter } from '../../shared/routing';
+import { deletedCount, idListBody, resolveIdParameter } from '../../shared/routing';
+
+/** Delete Many: 'Contact IDs' goes out as `{ subscribers: [ids] }`. */
+export const deleteManyBody = idListBody('contactIds', 'Contact IDs', 'subscribers');
 
 /**
  * preSend factory for Add Tags, Remove Tags, Add to Lists and Remove from
  * Lists. They all go through `POST /subscribers/sync-segments`, matched by ID
  * (`find_by=id`; the default matches by slug).
  */
-export function syncSegments(type: 'tags' | 'lists', direction: 'attach' | 'detach'): PreSendAction {
+export function syncSegments(
+	type: 'tags' | 'lists',
+	direction: 'attach' | 'detach',
+): PreSendAction {
 	return async function (
 		this: IExecuteSingleFunctions,
 		requestOptions: IHttpRequestOptions,
@@ -39,6 +45,9 @@ export function syncSegments(type: 'tags' | 'lists', direction: 'attach' | 'deta
  * `updated` and `invalids` lists. This turns it into one item, or an error
  * when the contact was rejected. A contact in no list was left as it was.
  */
+/** Delete Many: `{ deleted: true, count }`. */
+export const deletedMany = deletedCount('contactIds');
+
 export const upsertResult: PostReceiveAction = async function (
 	this: IExecuteSingleFunctions,
 	items: INodeExecutionData[],
