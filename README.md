@@ -24,11 +24,12 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 | Resource | Operations |
 |---|---|
-| Contact | Create, Create or Update, Delete, Get (by ID or email), Get Many, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists |
-| Contact Note | Create, Delete, Get Many, Update |
-| Tag | Create, Delete, Get, Get Many, Update |
-| List | Create, Delete, Get, Get Many, Update |
-| Company | Create, Delete, Get, Get Many, Update |
+| Contact | Create, Create or Update, Delete, Delete Many, Get (by ID or email), Get Many, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists |
+| Contact Note | Create, Bulk Delete, Delete, Get Many, Update |
+| Tag | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
+| List | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
+| Company | Create, Bulk Delete, Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts |
+| Company Note | Create, Bulk Delete, Delete, Get Many, Update |
 | Email Sequence (FluentCRM Pro) | Get, Get Many |
 
 Creating a contact sends no double opt-in email unless you turn on **Send Double Opt-In Email**.
@@ -44,6 +45,8 @@ The node can be used as a tool by n8n AI agents.
 The trigger checks FluentCRM on the schedule you set and starts the workflow once for each new record. The first check after you activate the workflow only records where to start, so older records don't start it.
 
 Operations marked FluentCRM Pro need the Pro add-on on your site. Without it, the node tells you so instead of failing with a 404.
+
+Companies are an optional FluentCRM module. If it is off, company operations tell you to turn it on; the node never turns it on itself.
 
 ## Credentials
 
@@ -79,6 +82,9 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Create or Update** matches the contact by email. It returns `action` (`created`, `updated` or `unchanged`) with the contact's ID, email and status.
 - **Custom Fields** on contact create and update are chosen from the fields defined in FluentCRM. For checkbox and multi-select fields, separate values with commas.
 - **Add Tags**, **Remove Tags**, **Add to Lists** and **Remove From Lists** change only the tags or lists you pick; the contact's others stay as they are.
+- **Get** for a contact or company has an **If No Contact Found** / **If No Company Found** option: stop with a message (the default) or output nothing and carry on.
+- **Get Many** for contacts can be filtered by company.
+- **Delete Many**, **Bulk Delete**, **Add Contacts** and **Remove Contacts** take IDs separated by commas, e.g. `12, 15, 40`, and return how many records they acted on.
 - **Update** for a tag, list or company changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ## Resources
