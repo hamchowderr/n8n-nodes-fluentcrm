@@ -1,6 +1,10 @@
 import type { INode } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
-import { failureInSuccess, fluentApiError, validationMessages } from '../nodes/Fluentcrm/shared/errors';
+import {
+	failureInSuccess,
+	fluentApiError,
+	validationMessages,
+} from '../nodes/Fluentcrm/shared/errors';
 
 const node: INode = {
 	id: 'node-1',
@@ -44,9 +48,9 @@ describe('fluentApiError', () => {
 
 describe('validationMessages', () => {
 	it('flattens field → rule → message', () => {
-		expect(
-			validationMessages({ errors: { title: { required: 'Title is required' } } }),
-		).toEqual(['title: Title is required']);
+		expect(validationMessages({ errors: { title: { required: 'Title is required' } } })).toEqual([
+			'title: Title is required',
+		]);
 	});
 });
 
