@@ -36,7 +36,7 @@ export interface OperationSpec {
 	pro?: boolean;
 	/**
 	 * The route belongs to an optional FluentCRM module (e.g. 'Companies'). A
-	 * missing route then means the module is off.
+	 * 403 then may mean the module is off.
 	 */
 	module?: string;
 	/**
