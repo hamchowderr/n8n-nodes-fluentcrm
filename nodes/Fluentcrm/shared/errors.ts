@@ -10,7 +10,7 @@ export const PLUGIN_LABEL = 'FluentCRM';
 export interface ErrorContext {
 	/** The operation needs the Pro add-on; a missing route then means "Pro isn't active". */
 	pro?: boolean;
-	/** The operation belongs to an optional module; a missing route then means "the module is off". */
+	/** The operation belongs to an optional module; a 403 may then mean the module is off. */
 	module?: string;
 	itemIndex?: number;
 	/** Added to the description of a 400 or 422 answer. */
@@ -93,6 +93,14 @@ export function fluentApiError(
 		);
 	}
 
+	if (statusCode === 403 && context.module) {
+		return build(
+			`${PLUGIN_LABEL} refused the ${context.module.toLowerCase()} request`,
+			`Turn on ${context.module} in ${PLUGIN_LABEL} > Settings > Experimental Features. If it is on, give the user in the credential the ${PLUGIN_LABEL} permission this action needs.`,
+			{ cause: 'configuration-invalid' },
+		);
+	}
+
 	if (statusCode === 403) {
 		return build(
 			"The WordPress user doesn't have permission for this action",
@@ -102,13 +110,6 @@ export function fluentApiError(
 	}
 
 	if (statusCode === 404 && code === 'rest_no_route') {
-		if (context.module) {
-			return build(
-				`The ${context.module} module is off in ${PLUGIN_LABEL}`,
-				`Turn on ${context.module} in ${PLUGIN_LABEL} > Settings > Experimental Features, then run the node again.`,
-				{ cause: 'configuration-invalid' },
-			);
-		}
 		if (context.pro) {
 			return build(
 				`This operation needs ${PLUGIN_LABEL} Pro`,

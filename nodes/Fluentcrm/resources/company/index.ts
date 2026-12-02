@@ -4,15 +4,13 @@ import type {
 	IHttpRequestOptions,
 	INodeExecutionData,
 	INodeProperties,
-	IN8nHttpFullResponse,
-	JsonObject,
 	PostReceiveAction,
 	PreSendAction,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
 import { COMPANY_SIMPLE_FIELDS, companyLocator } from '../../shared/descriptions';
 import {
 	addToBody,
+	deletedCount,
 	getManyFields,
 	idList,
 	idListBody,
@@ -21,12 +19,14 @@ import {
 	resolveIdParameter,
 	simplifyField,
 } from '../../shared/routing';
-import { fluentApiRequest } from '../../shared/transport';
 
 const show = (operation: string[]) => ({ resource: ['company'], operation });
 const GET_PATH = '/companies/{companyId}';
 
-/** Companies are an optional FluentCRM module; its routes are missing while it is off. */
+/**
+ * Companies are an optional FluentCRM module. While it is off, every company
+ * route answers 403 (CompanyPolicy checks Helper::isCompanyEnabled()).
+ */
 export const COMPANIES_MODULE = 'Companies';
 const module = COMPANIES_MODULE;
 
@@ -67,43 +67,22 @@ export function contactsChanged(flag: 'attached' | 'detached'): PostReceiveActio
 	};
 }
 
-const MAX_BULK_ROUNDS = 1_000;
+/** Company types FluentCRM ships with (`Helper::companyTypes()`; sites can add more with a filter). */
+const companyTypeOptions = ['Other', 'Partner', 'Prospect', 'Reseller', 'Vendor'].map((value) => ({
+	name: value,
+	value,
+}));
 
-/**
- * postReceive: FluentCRM runs company bulk actions in rounds. While the answer
- * says `is_completed: false`, the request is sent again from `last_company_id`.
- */
-export const finishBulkDelete: PostReceiveAction = async function (
+/** preSend for Set Property: the chosen company goes out as `companies: [id]`. */
+export const setPropertyCompanies: PreSendAction = async function (
 	this: IExecuteSingleFunctions,
-	_items: INodeExecutionData[],
-	response: IN8nHttpFullResponse,
-): Promise<INodeExecutionData[]> {
-	const ids = idList.call(this, 'companyIds', 'Company IDs');
-	let body = (response.body ?? {}) as IDataObject;
-	let itemIndex = 0;
-	try {
-		itemIndex = this.getItemIndex();
-	} catch {
-		itemIndex = 0;
-	}
-	for (let round = 0; body.is_completed === false; round++) {
-		if (round >= MAX_BULK_ROUNDS) {
-			throw new NodeApiError(this.getNode(), body as JsonObject, {
-				message: `FluentCRM didn't finish deleting the companies [item ${itemIndex}]`,
-				description: 'Run the node again; companies already deleted are skipped.',
-				itemIndex,
-			});
-		}
-		body = (await fluentApiRequest.call(
-			this,
-			'POST',
-			'/companies/do-bulk-action',
-			{},
-			{ action_name: 'delete_companies', company_ids: ids, last_id: body.last_company_id },
-			{ module, itemIndex },
-		)) as IDataObject;
-	}
-	return [{ json: { deleted: true, count: ids.length } }];
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const companyId = await resolveIdParameter.call(this, 'companyId');
+	return {
+		...requestOptions,
+		body: { ...((requestOptions.body as IDataObject) ?? {}), companies: [Number(companyId)] },
+	};
 };
 
 export const companyOperations: INodeProperties = {
@@ -139,7 +118,7 @@ export const companyOperations: INodeProperties = {
 					addToBody({ action_name: 'delete_companies' }),
 					idListBody('companyIds', 'Company IDs', 'company_ids'),
 				],
-				postReceive: [finishBulkDelete],
+				postReceive: [deletedCount('companyIds')],
 			}),
 		},
 		{
@@ -216,6 +195,18 @@ export const companyOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Set Property',
+			value: 'setProperty',
+			action: 'Set property on company',
+			description: 'Set the type, logo or owner of a company',
+			routing: operationRouting({
+				method: 'PUT',
+				path: '/companies/companies-property',
+				module,
+				preSend: [setPropertyCompanies],
+			}),
+		},
+		{
 			name: 'Update',
 			value: 'update',
 			action: 'Update company',
@@ -285,7 +276,56 @@ function companyFields(includeName: boolean): INodeProperties[] {
 export const companyFieldsDescription: INodeProperties[] = [
 	{
 		...companyLocator,
-		displayOptions: { show: show(['attachContacts', 'delete', 'detachContacts', 'update']) },
+		displayOptions: {
+			show: show(['attachContacts', 'delete', 'detachContacts', 'setProperty', 'update']),
+		},
+	},
+	{
+		displayName: 'Property',
+		name: 'property',
+		type: 'options',
+		required: true,
+		default: 'type',
+		options: [
+			{ name: 'Logo URL', value: 'logo' },
+			{ name: 'Owner', value: 'owner_id' },
+			{ name: 'Type', value: 'type' },
+		],
+		displayOptions: { show: show(['setProperty']) },
+		routing: { send: { type: 'body', property: 'property' } },
+	},
+	{
+		displayName: 'Type',
+		name: 'typeValue',
+		type: 'options',
+		required: true,
+		default: 'Prospect',
+		options: companyTypeOptions,
+		description:
+			'The company type. Types added on the site with a filter can be set with an expression.',
+		displayOptions: { show: { ...show(['setProperty']), property: ['type'] } },
+		routing: { send: { type: 'body', property: 'value' } },
+	},
+	{
+		displayName: 'Logo URL',
+		name: 'logoValue',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. https://example.com/logo.png',
+		displayOptions: { show: { ...show(['setProperty']), property: ['logo'] } },
+		routing: { send: { type: 'body', property: 'value' } },
+	},
+	{
+		displayName: 'Owner User ID',
+		name: 'ownerValue',
+		type: 'number',
+		required: true,
+		default: 0,
+		typeOptions: { minValue: 1 },
+		description: "The WordPress user ID of the company's owner",
+		displayOptions: { show: { ...show(['setProperty']), property: ['owner_id'] } },
+		routing: { send: { type: 'body', property: 'value' } },
 	},
 	{ ...companyGetLocator, displayOptions: { show: show(['get']) } },
 	{
