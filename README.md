@@ -24,7 +24,7 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 
 | Resource | Operations |
 |---|---|
-| Contact | Create, Create or Update, Delete, Delete Many, Get (by ID or email), Get Many, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists |
+| Contact | Create, Create or Update, Delete, Delete Many, Get (by ID or email), Get Many, Search, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists, Set Property, Send Double Opt-In, Send Email, Track Event |
 | Contact Note | Create, Bulk Delete, Delete, Get Many, Update |
 | Tag | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
 | List | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
@@ -85,6 +85,9 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Get** for a contact or company has an **If No Contact Found** / **If No Company Found** option: stop with a message (the default) or output nothing and carry on.
 - **Get Many** for contacts can be filtered by company.
 - **Delete Many**, **Bulk Delete**, **Add Contacts** and **Remove Contacts** take IDs separated by commas, e.g. `12, 15, 40`, and return how many records they acted on.
+- **Send Email** sends a one-off email to one contact. FluentCRM only sends it to contacts whose status is Subscribed or Transactional.
+- **Track Event** needs event tracking turned on in FluentCRM > Settings > Experimental Features.
+- **Set Property** changes one field (status, contact type, photo, company or SMS status) on several contacts at once.
 - **Update** for a tag, list or company changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ## Resources
