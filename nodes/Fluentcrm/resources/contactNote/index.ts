@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { contactLocator } from '../../shared/descriptions';
-import { getManyFields, operationRouting } from '../../shared/routing';
+import { deletedCount, getManyFields, idListBody, operationRouting } from '../../shared/routing';
 
 const show = (operation: string[]) => ({ resource: ['contactNote'], operation });
 
@@ -19,6 +19,18 @@ export const contactNoteOperations: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['contactNote'] } },
 	options: [
+		{
+			name: 'Bulk Delete',
+			value: 'bulkDelete',
+			action: 'Bulk delete contact notes',
+			description: "Permanently remove several of a contact's notes by ID",
+			routing: operationRouting({
+				method: 'POST',
+				path: '/subscribers/{contactId}/notes/bulk-delete',
+				preSend: [idListBody('noteIds', 'Note IDs', 'note_ids')],
+				postReceive: [deletedCount('noteIds')],
+			}),
+		},
 		{
 			name: 'Create',
 			value: 'create',
@@ -68,7 +80,10 @@ export const contactNoteOperations: INodeProperties = {
 };
 
 export const contactNoteFields: INodeProperties[] = [
-	{ ...contactLocator, displayOptions: { show: show(['create', 'delete', 'getAll', 'update']) } },
+	{
+		...contactLocator,
+		displayOptions: { show: show(['bulkDelete', 'create', 'delete', 'getAll', 'update']) },
+	},
 	{
 		displayName: 'Note ID',
 		name: 'noteId',
@@ -78,6 +93,16 @@ export const contactNoteFields: INodeProperties[] = [
 		placeholder: 'e.g. 12',
 		description: "The note's ID, from the output of 'Create' or 'Get Many'",
 		displayOptions: { show: show(['delete', 'update']) },
+	},
+	{
+		displayName: 'Note IDs',
+		name: 'noteIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 12, 15',
+		description: 'IDs of the notes to delete, separated by commas',
+		displayOptions: { show: show(['bulkDelete']) },
 	},
 	{
 		displayName: 'Title',
