@@ -33,5 +33,15 @@ jobs:
       - name: Run build
         run: 'npm run build'
 
+      # n8n loads every built file with require(). A file that only fails as
+      # CommonJS (for example a top-level `const module`) passes build and
+      # tests but stops the node loading, so load each one here.
+      - name: Load every built file
+        run: >-
+          node -e "const fs=require('fs'),path=require('path');
+          const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap((e)=>e.isDirectory()?walk(path.join(d,e.name)):e.name.endsWith('.js')?[path.join(d,e.name)]:[]);
+          const files=walk('dist');for(const f of files)require(path.resolve(f));
+          console.log('Loaded '+files.length+' built files');"
+
       - name: Run tests
         run: 'npm test'
