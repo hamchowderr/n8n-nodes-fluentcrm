@@ -858,7 +858,7 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
 2. **The Otaku install is on FREE FluentCRM.** The vault says: "Still on the free FluentCRM plugin. The two Pro features that would be missed first are email Sequences and CRM Managers ... without it any API integration authenticates as an Administrator." [VAULT `FluentCRM Overview.md:40`] The live host is `https://hub.otakusolutions.io` [VAULT Overview:8,24]. So the 92 Pro routes and trigger designs A/B **cannot be tested in-house** until Pro is active. The node should still ship Pro operations, labelled Pro, and test credentials need an Administrator app password.
 3. The body of a live 403 (WP core `{code,message,data:{status}}` is expected).
 4. `scheduled_at` format for email campaigns, and whether an instant send finishes without polling `processing-stat`.
-5. `sort_by=updated_at` on `/subscribers` for an "updated contacts" poll.
+5. `sort_by=updated_at` on `/subscribers` for an "updated contacts" poll. **Settled (2026-12-02) from source:** FluentCRM 3.3.5 `ContactsQuery::SORTABLE_COLUMNS` includes `updated_at`, and any sort other than `id` adds an `id` tie-break. Still to check live: whether adding or removing a tag or list changes a contact's `updated_at` (the trigger only promises "details change").
 6. The current n8n declarative pagination syntax, and the request-builder approach for `?rest_route=` mode. Check these against the current n8n node-building docs before writing code. Per the workflow, fetch the docs and present the method list and a minimal example before implementing.
 7. Pro route behaviour was taken from [DOCS] only. The current Pro source was not available.
 8. Read the current n8n credential docs before writing the credential. The FluentCRM side is settled: Basic auth with a WP app password.
@@ -869,10 +869,12 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
     - That `POST /subscribers/sync-segments` returns full contact records under `subscribers`.
     - Whether `per_page` above 100 is capped on `/subscribers` (Get Many sends the 'Limit' as `per_page` when 'Return All' is off).
     - Array query values are sent as `statuses[0]=subscribed` (n8n's default), which PHP reads the same as `statuses[]=`.
-    - Companies module off: the node assumes the company routes are then not registered (404 `rest_no_route`) and says "Turn on Companies in FluentCRM > Settings > Experimental Features". Both the status code and the menu path are unverified.
-    - `GET /companies/0?find_by=name&find_by_value=…` (Get company by name, email or phone): the node puts `0` in the path, like `get_by_email` for contacts.
-    - `POST /companies/do-bulk-action` with `company_ids`: whether it ever answers `is_completed: false` for an ID list. The node repeats from `last_company_id` (sent as `last_id`) until it is true.
+    - Companies module off: **settled from source (3.3.5, 2026-12-02).** The routes stay registered; `CompanyPolicy` returns false while `Helper::isCompanyEnabled()` is off, so every company call answers 403. The node's 403 message on company operations names the setting. Still unverified: the menu path "Settings > Experimental Features".
+    - Get company by name, email or phone: **settled from source.** `CompanyController::find` reads `find_by` (`name`, `email`, `phone`) + `find_by_value` and ignores the path ID; no match is a 422 "Company not found".
+    - `POST /companies/do-bulk-action`: **settled from source.** It acts on the `company_ids` given in one call and has no `is_completed` loop; the node sends one request. Company types come from `Helper::companyTypes()` (Prospect, Partner, Reseller, Vendor, Other, filterable).
     - Send Email sends `campaign.settings: {}` and `design_template: simple`, copied from the API reference example. Check the email arrives with that shape, or read the real values from `GET /subscribers/{id}/emails/template-mock`.
     - SMS Status values for Set Property: the node takes free text because the allowed values aren't documented.
     - The exact 422 body for Track Event with event tracking off (the reference shows `error_code` but no example). The node adds a hint naming the setting to any 422 from that route.
     - `GET /subscribers/search-contacts` returns `contacts` keyed by ID; check whether a PHP list comes back as an array when the keys are sequential. The node handles both.
+    - Sequence Add Contacts repeats `POST /sequences/{id}/subscribers` with `page: next_page` while `remaining` is above 0. Check that `remaining` reaches 0 and that a repeat with the same body doesn't add anyone twice.
+    - Sequence Update sends only `title`; check that leaving `settings` out keeps the sequence's mailer settings.

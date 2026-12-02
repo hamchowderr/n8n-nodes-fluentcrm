@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	companyIdsBody,
 	contactsChanged,
-	finishBulkDelete,
+	setPropertyCompanies,
 } from '../nodes/Fluentcrm/resources/company';
 import { findByLocator, operationRouting } from '../nodes/Fluentcrm/shared/routing';
 
@@ -101,29 +101,13 @@ describe('company contacts', () => {
 	});
 });
 
-describe('finishBulkDelete', () => {
-	it('repeats the action from last_company_id until FluentCRM says it is done', async () => {
-		const { ctx, request } = context({ companyIds: '3, 8' }, [
-			{ statusCode: 200, body: { message: 'ok', last_company_id: 8, is_completed: true } },
-		]);
-		const out = await finishBulkDelete.call(
-			ctx,
-			[],
-			ok({ message: 'ok', last_company_id: 3, is_completed: false }),
-		);
-		expect(request).toHaveBeenCalledTimes(1);
-		expect(request.mock.calls[0][1]).toMatchObject({
-			method: 'POST',
-			url: '/companies/do-bulk-action',
-			body: { action_name: 'delete_companies', company_ids: [3, 8], last_id: 3 },
+describe('setPropertyCompanies', () => {
+	it('sends the chosen company as companies: [id]', async () => {
+		const { ctx } = context({ companyId: rl('id', '6') });
+		const out = await setPropertyCompanies.call(ctx, {
+			url: '/companies/companies-property',
+			body: { property: 'type', value: 'Partner' },
 		});
-		expect(out).toEqual([{ json: { deleted: true, count: 2 } }]);
-	});
-
-	it('makes no extra request when the first round finished', async () => {
-		const { ctx, request } = context({ companyIds: '3' });
-		const out = await finishBulkDelete.call(ctx, [], ok({ is_completed: true }));
-		expect(request).not.toHaveBeenCalled();
-		expect(out).toEqual([{ json: { deleted: true, count: 1 } }]);
+		expect(out.body).toEqual({ property: 'type', value: 'Partner', companies: [6] });
 	});
 });
