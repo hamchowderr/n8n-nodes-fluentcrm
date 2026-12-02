@@ -1,11 +1,45 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeExecutionData,
+	INodeProperties,
+} from 'n8n-workflow';
 import { listLocator, tagLocator } from '../../shared/descriptions';
 import {
+	deletedCount,
 	getManyFields,
+	idListBody,
 	keepCurrentValue,
 	operationRouting,
 	refetch,
 } from '../../shared/routing';
+
+/** preSend factory for Bulk Create: `{ tags|lists: [{ title, slug }] }`, skipping empty rows. */
+export function bulkCreateBody(plural: string) {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const rows = (this.getNodeParameter('items.item', []) as IDataObject[])
+			.map((row) => ({
+				title: String(row.title ?? '').trim(),
+				slug: String(row.slug ?? '').trim(),
+			}))
+			.filter((row) => row.title !== '')
+			.map((row) => (row.slug ? row : { title: row.title }));
+		return { ...requestOptions, body: { [plural]: rows } };
+	};
+}
+
+/** postReceive for Bulk Create: one item per created or updated ID. */
+export async function createdIds(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	const ids = (items[0]?.json.ids as Array<string | number> | undefined) ?? [];
+	return ids.map((id) => ({ json: { id } }));
+}
 
 /**
  * Tags and lists share one API shape (`/tags`, `/lists`), so both resources
@@ -22,6 +56,9 @@ function segmentResource(kind: 'tag' | 'list'): {
 	const getPath = `/${plural}/{${idName}}`;
 	const getRoot = kind === 'tag' ? 'tag' : '';
 	const show = (operation: string[]) => ({ resource: [kind], operation });
+	const label = kind === 'tag' ? 'Tag' : 'List';
+	const bulkIdsName = `${kind}Ids`;
+	const bulkIdsLabel = `${label} IDs`;
 	const locator = kind === 'tag' ? tagLocator : listLocator;
 
 	const operations: INodeProperties = {
@@ -31,6 +68,30 @@ function segmentResource(kind: 'tag' | 'list'): {
 		noDataExpression: true,
 		displayOptions: { show: { resource: [kind] } },
 		options: [
+			{
+				name: 'Bulk Create',
+				value: 'bulkCreate',
+				action: `Bulk create ${plural}`,
+				description: `Add several ${plural} at once. A ${lower} whose slug already exists gets the new title.`,
+				routing: operationRouting({
+					method: 'POST',
+					path: `/${plural}/bulk`,
+					preSend: [bulkCreateBody(plural)],
+					postReceive: [createdIds],
+				}),
+			},
+			{
+				name: 'Bulk Delete',
+				value: 'bulkDelete',
+				action: `Bulk delete ${plural}`,
+				description: `Permanently remove several ${plural} by ID`,
+				routing: operationRouting({
+					method: 'POST',
+					path: `/${plural}/do-bulk-action`,
+					preSend: [idListBody(bulkIdsName, bulkIdsLabel, `${kind}Ids`)],
+					postReceive: [deletedCount(bulkIdsName)],
+				}),
+			},
 			{
 				name: 'Create',
 				value: 'create',
@@ -61,7 +122,11 @@ function segmentResource(kind: 'tag' | 'list'): {
 				value: 'getAll',
 				action: `Get many ${plural}`,
 				description: `List ${plural}`,
-				routing: operationRouting({ method: 'GET', path: `/${plural}`, rootProperty: `${plural}.data` }),
+				routing: operationRouting({
+					method: 'GET',
+					path: `/${plural}`,
+					rootProperty: `${plural}.data`,
+				}),
 			},
 			{
 				name: 'Update',
@@ -97,6 +162,48 @@ function segmentResource(kind: 'tag' | 'list'): {
 	const examples = kind === 'tag' ? ['VIP', 'vip'] : ['Newsletter', 'newsletter'];
 
 	const fields: INodeProperties[] = [
+		{
+			displayName: `${label}s`,
+			name: 'items',
+			type: 'fixedCollection',
+			typeOptions: { multipleValues: true },
+			placeholder: `Add ${label}`,
+			required: true,
+			default: {},
+			displayOptions: { show: show(['bulkCreate']) },
+			options: [
+				{
+					displayName: label,
+					name: 'item',
+					values: [
+						{
+							...textField('Title', 'title', `e.g. ${examples[0]}`),
+							routing: undefined,
+							required: true,
+						},
+						{
+							...textField(
+								'Slug',
+								'slug',
+								`e.g. ${examples[1]}`,
+								'Made from the title when left empty',
+							),
+							routing: undefined,
+						},
+					],
+				},
+			],
+		},
+		{
+			displayName: `${label} IDs`,
+			name: bulkIdsName,
+			type: 'string',
+			required: true,
+			default: '',
+			placeholder: 'e.g. 3, 5, 8',
+			description: `IDs of the ${plural} to delete, separated by commas`,
+			displayOptions: { show: show(['bulkDelete']) },
+		},
 		{ ...locator, displayOptions: { show: show(['delete', 'get', 'update']) } },
 		{
 			...textField('Title', 'title', `e.g. ${examples[0]}`),
@@ -138,7 +245,12 @@ function segmentResource(kind: 'tag' | 'list'): {
 			displayOptions: { show: show(['getAll']) },
 			options: [
 				{
-					...textField('Search', 'search', `e.g. ${examples[1]}`, 'Matches title, slug or description'),
+					...textField(
+						'Search',
+						'search',
+						`e.g. ${examples[1]}`,
+						'Matches title, slug or description',
+					),
 					routing: { send: { type: 'query', property: 'search' } },
 				},
 			],

@@ -1,6 +1,10 @@
 import type { INode } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
-import { failureInSuccess, fluentApiError, validationMessages } from '../nodes/Fluentcrm/shared/errors';
+import {
+	failureInSuccess,
+	fluentApiError,
+	validationMessages,
+} from '../nodes/Fluentcrm/shared/errors';
 
 const node: INode = {
 	id: 'node-1',
@@ -21,6 +25,12 @@ describe('fluentApiError', () => {
 	it('maps a missing Pro route to the Pro message', () => {
 		const error = fluentApiError(node, 404, { code: 'rest_no_route' }, { pro: true });
 		expect(error.message).toContain('FluentCRM Pro');
+	});
+
+	it('maps a missing module route to the turn-it-on message', () => {
+		const error = fluentApiError(node, 404, { code: 'rest_no_route' }, { module: 'Companies' });
+		expect(error.message).toBe('The Companies module is off in FluentCRM');
+		expect(error.description).toContain('Experimental Features');
 	});
 
 	it('does not blame Pro for a missing free route', () => {
@@ -44,9 +54,9 @@ describe('fluentApiError', () => {
 
 describe('validationMessages', () => {
 	it('flattens field → rule → message', () => {
-		expect(
-			validationMessages({ errors: { title: { required: 'Title is required' } } }),
-		).toEqual(['title: Title is required']);
+		expect(validationMessages({ errors: { title: { required: 'Title is required' } } })).toEqual([
+			'title: Title is required',
+		]);
 	});
 });
 

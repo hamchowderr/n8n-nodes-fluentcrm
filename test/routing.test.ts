@@ -52,7 +52,9 @@ function context(
 		getNode: () => node,
 		getItemIndex: () => 0,
 		getNodeParameter: getNodeParameter as IExecuteSingleFunctions['getNodeParameter'],
-		helpers: { httpRequestWithAuthentication: request } as unknown as IExecuteSingleFunctions['helpers'],
+		helpers: {
+			httpRequestWithAuthentication: request,
+		} as unknown as IExecuteSingleFunctions['helpers'],
 	};
 	return { ctx: partial as IExecuteSingleFunctions, request };
 }
@@ -73,7 +75,10 @@ describe('resolvePathParameters', () => {
 
 	it('uses get_by_email for a contact Get by email, with no extra request', async () => {
 		const { ctx, request } = context({ contactId: rl('email', ' a@example.com ') });
-		const out = await resolvePathParameters.call(ctx, { url: '/subscribers/{contactId}', method: 'GET' });
+		const out = await resolvePathParameters.call(ctx, {
+			url: '/subscribers/{contactId}',
+			method: 'GET',
+		});
 		expect(out.url).toBe('/subscribers/0');
 		expect(out.qs).toEqual({ get_by_email: 'a@example.com' });
 		expect(request).not.toHaveBeenCalled();
@@ -117,6 +122,32 @@ describe('postReceive helpers', () => {
 		).rejects.toThrow(/FluentCRM Pro/);
 	});
 
+	it('checkResponse returns nothing for a not-found answer when asked', async () => {
+		const { ctx } = context({ 'options.ifNotFound': 'returnNothing' });
+		const check = checkResponse({
+			rootProperty: 'subscriber',
+			notFoundParameter: 'options.ifNotFound',
+		});
+		expect(
+			await check.call(ctx, items({}), {
+				statusCode: 422,
+				headers: {},
+				body: { message: 'Not found' },
+			}),
+		).toEqual([]);
+	});
+
+	it('checkResponse still reports a missing route when asked for nothing', async () => {
+		const { ctx } = context({ 'options.ifNotFound': 'returnNothing' });
+		const check = checkResponse({
+			rootProperty: 'subscriber',
+			notFoundParameter: 'options.ifNotFound',
+		});
+		await expect(
+			check.call(ctx, [], { statusCode: 404, headers: {}, body: { code: 'rest_no_route' } }),
+		).rejects.toBeInstanceOf(NodeApiError);
+	});
+
 	it('checkResponse catches a failure inside a 200', async () => {
 		const { ctx } = context({});
 		const check = checkResponse({ rootProperty: 'company' });
@@ -127,7 +158,11 @@ describe('postReceive helpers', () => {
 
 	it('unwrap returns one item per record', async () => {
 		const { ctx } = context({});
-		const out = await unwrap('tags.data').call(ctx, items({ tags: { data: [{ id: 1 }, { id: 2 }] } }), ok({}));
+		const out = await unwrap('tags.data').call(
+			ctx,
+			items({ tags: { data: [{ id: 1 }, { id: 2 }] } }),
+			ok({}),
+		);
 		expect(out).toHaveLength(2);
 	});
 
@@ -170,7 +205,9 @@ describe('preSend helpers', () => {
 	it('keepCurrentValue does nothing when the title is set', async () => {
 		const { ctx, request } = context({ tagId: rl('id', '4') });
 		const options: IHttpRequestOptions = { url: '/tags/4', body: { title: 'New' } };
-		expect(await keepCurrentValue('/tags/{tagId}', 'tag', '', 'title').call(ctx, options)).toBe(options);
+		expect(await keepCurrentValue('/tags/{tagId}', 'tag', '', 'title').call(ctx, options)).toBe(
+			options,
+		);
 		expect(request).not.toHaveBeenCalled();
 	});
 });
@@ -188,11 +225,14 @@ describe('paginateAll', () => {
 			makeRoutingRequest:
 				makeRoutingRequest as unknown as IExecutePaginationFunctions['makeRoutingRequest'],
 		};
-		const out = await paginateAll.call(partial as IExecutePaginationFunctions, {
-			options: { url: '/subscribers', qs: { search: 'x' } },
-			paginate: true,
-			maxResults: '',
-		} as unknown as DeclarativeRestApiSettings.ResultOptions);
+		const out = await paginateAll.call(
+			partial as IExecutePaginationFunctions,
+			{
+				options: { url: '/subscribers', qs: { search: 'x' } },
+				paginate: true,
+				maxResults: '',
+			} as unknown as DeclarativeRestApiSettings.ResultOptions,
+		);
 		expect(out).toHaveLength(207);
 		expect(new Set(out.map((item) => item.json.id)).size).toBe(207);
 		expect(makeRoutingRequest).toHaveBeenCalledTimes(3);

@@ -6,7 +6,7 @@ import {
 } from '../../shared/descriptions';
 import { addToBody, getManyFields, operationRouting, simplifyField } from '../../shared/routing';
 import { contactFields } from './fields';
-import { syncSegments, upsertResult } from './hooks';
+import { deletedMany, deleteManyBody, syncSegments, upsertResult } from './hooks';
 
 const show = (operation: string[]) => ({ resource: ['contact'], operation });
 
@@ -36,7 +36,8 @@ const doubleOptIn = (key: string): INodeProperties => ({
 	name: 'doubleOptIn',
 	type: 'boolean',
 	default: false,
-	description: "Whether to email the contact a confirmation link. Use with 'Status' set to 'Pending'.",
+	description:
+		"Whether to email the contact a confirmation link. Use with 'Status' set to 'Pending'.",
 	routing: { send: { type: 'body', property: key } },
 });
 
@@ -102,7 +103,23 @@ export const contactOperations: INodeProperties = {
 			value: 'delete',
 			action: 'Delete contact',
 			description: 'Permanently remove a contact',
-			routing: operationRouting({ method: 'DELETE', path: '/subscribers/{contactId}', deleted: true }),
+			routing: operationRouting({
+				method: 'DELETE',
+				path: '/subscribers/{contactId}',
+				deleted: true,
+			}),
+		},
+		{
+			name: 'Delete Many',
+			value: 'deleteMany',
+			action: 'Delete many contacts',
+			description: 'Permanently remove several contacts by ID',
+			routing: operationRouting({
+				method: 'DELETE',
+				path: '/subscribers',
+				preSend: [deleteManyBody],
+				postReceive: [deletedMany],
+			}),
 		},
 		{
 			name: 'Get',
@@ -114,6 +131,7 @@ export const contactOperations: INodeProperties = {
 				path: '/subscribers/{contactId}',
 				rootProperty: 'subscriber',
 				simplifyFields: CONTACT_SIMPLE_FIELDS,
+				notFoundParameter: 'options.ifNotFound',
 			}),
 		},
 		{
@@ -174,8 +192,55 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		...contactLocator,
 		displayOptions: {
-			show: show(['addTags', 'addToLists', 'delete', 'get', 'removeFromLists', 'removeTags', 'update']),
+			show: show([
+				'addTags',
+				'addToLists',
+				'delete',
+				'get',
+				'removeFromLists',
+				'removeTags',
+				'update',
+			]),
 		},
+	},
+
+	{
+		displayName: 'Contact IDs',
+		name: 'contactIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 12, 15, 40',
+		description: 'IDs of the contacts to delete, separated by commas',
+		displayOptions: { show: show(['deleteMany']) },
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: show(['get']) },
+		options: [
+			{
+				displayName: 'If No Contact Found',
+				name: 'ifNotFound',
+				type: 'options',
+				options: [
+					{
+						name: 'Return Nothing',
+						value: 'returnNothing',
+						description: 'Output no items and carry on',
+					},
+					{
+						name: 'Stop With Message',
+						value: 'error',
+						description: "Stop and say the contact wasn't found",
+					},
+				],
+				default: 'error',
+			},
+		],
 	},
 
 	// Create
@@ -274,6 +339,16 @@ export const contactFieldsDescription: INodeProperties[] = [
 		displayOptions: { show: show(['getAll']) },
 		options: [
 			{
+				displayName: 'Company Names or IDs',
+				name: 'companies',
+				type: 'multiOptions',
+				typeOptions: { loadOptionsMethod: 'getCompanies' },
+				default: [],
+				description:
+					'Only contacts at these companies. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				routing: { send: { type: 'query', property: 'company_ids' } },
+			},
+			{
 				displayName: 'List Names or IDs',
 				name: 'lists',
 				type: 'multiOptions',
@@ -348,5 +423,16 @@ export const contactFieldsDescription: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(show(['create', 'get', 'getAll', 'update', 'addTags', 'addToLists', 'removeTags', 'removeFromLists'])),
+	simplifyField(
+		show([
+			'create',
+			'get',
+			'getAll',
+			'update',
+			'addTags',
+			'addToLists',
+			'removeTags',
+			'removeFromLists',
+		]),
+	),
 ];

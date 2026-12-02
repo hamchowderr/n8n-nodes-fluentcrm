@@ -869,3 +869,6 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
     - That `POST /subscribers/sync-segments` returns full contact records under `subscribers`.
     - Whether `per_page` above 100 is capped on `/subscribers` (Get Many sends the 'Limit' as `per_page` when 'Return All' is off).
     - Array query values are sent as `statuses[0]=subscribed` (n8n's default), which PHP reads the same as `statuses[]=`.
+    - Companies module off: the node assumes the company routes are then not registered (404 `rest_no_route`) and says "Turn on Companies in FluentCRM > Settings > Experimental Features". Both the status code and the menu path are unverified.
+    - `GET /companies/0?find_by=name&find_by_value=…` (Get company by name, email or phone): the node puts `0` in the path, like `get_by_email` for contacts.
+    - `POST /companies/do-bulk-action` with `company_ids`: whether it ever answers `is_completed: false` for an ID list. The node repeats from `last_company_id` (sent as `last_id`) until it is true.

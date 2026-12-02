@@ -10,6 +10,8 @@ export const PLUGIN_LABEL = 'FluentCRM';
 export interface ErrorContext {
 	/** The operation needs the Pro add-on; a missing route then means "Pro isn't active". */
 	pro?: boolean;
+	/** The operation belongs to an optional module; a missing route then means "the module is off". */
+	module?: string;
 	itemIndex?: number;
 }
 
@@ -98,6 +100,13 @@ export function fluentApiError(
 	}
 
 	if (statusCode === 404 && code === 'rest_no_route') {
+		if (context.module) {
+			return build(
+				`The ${context.module} module is off in ${PLUGIN_LABEL}`,
+				`Turn on ${context.module} in ${PLUGIN_LABEL} > Settings > Experimental Features, then run the node again.`,
+				{ cause: 'configuration-invalid' },
+			);
+		}
 		if (context.pro) {
 			return build(
 				`This operation needs ${PLUGIN_LABEL} Pro`,
