@@ -1,17 +1,17 @@
 {
-	"node": "n8n-nodes-fluentcrm",
+	"node": "n8n-nodes-fluentcrm.fluentcrm",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
-	"categories": ["Development"],
+	"categories": ["Marketing & Content", "Sales"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://github.com/org/repo?tab=readme-ov-file#credentials"
+				"url": "https://github.com/hamchowderr/n8n-nodes-fluentcrm#credentials"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://github.com/org/repo?tab=readme-ov-file"
+				"url": "https://github.com/hamchowderr/n8n-nodes-fluentcrm#readme"
 			}
 		]
 	}
