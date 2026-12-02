@@ -72,3 +72,76 @@ export const upsertResult: PostReceiveAction = async function (
 		itemIndex,
 	});
 };
+
+/**
+ * preSend for Set Property: adds the chosen contacts to the `property` and
+ * `value` that the fields put in the body, as `subscribers: [ids]`.
+ */
+export const setPropertyBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const withIds = await deleteManyBody.call(this, requestOptions);
+	return {
+		...requestOptions,
+		body: {
+			...((requestOptions.body as IDataObject) ?? {}),
+			subscribers: (withIds.body as IDataObject).subscribers,
+		},
+	};
+};
+
+/**
+ * preSend for Send Email: FluentCRM sends a one-off email as a small campaign.
+ * The subject doubles as the campaign's internal title.
+ */
+export const sendEmailBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const subject = String(this.getNodeParameter('subject', ''));
+	const options = this.getNodeParameter('emailOptions', {}) as IDataObject;
+	return {
+		...requestOptions,
+		body: {
+			campaign: {
+				title: subject,
+				email_subject: subject,
+				email_pre_header: String(options.preHeader ?? ''),
+				email_body: String(this.getNodeParameter('emailBody', '')),
+				settings: {},
+				design_template: String(options.designTemplate ?? 'simple'),
+			},
+		},
+	};
+};
+
+/**
+ * preSend for Track Event: a contact chosen by email is sent as `email`,
+ * otherwise as `subscriber_id`.
+ */
+export const trackEventContact: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const raw = this.getNodeParameter('contactId', undefined, { extractValue: false }) as
+		| { mode?: string }
+		| undefined;
+	const body = { ...((requestOptions.body as IDataObject) ?? {}) };
+	if (raw && typeof raw === 'object' && raw.mode === 'email') {
+		body.email = String(this.getNodeParameter('contactId', '', { extractValue: true })).trim();
+	} else {
+		body.subscriber_id = Number(await resolveIdParameter.call(this, 'contactId'));
+	}
+	return { ...requestOptions, body };
+};
+
+/** postReceive for Search: `contacts` is an object keyed by ID; one item per contact. */
+export const searchResults: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	const contacts = (items[0]?.json?.contacts ?? {}) as IDataObject;
+	const list = Array.isArray(contacts) ? contacts : Object.values(contacts);
+	return list.map((json) => ({ json: json as IDataObject }));
+};

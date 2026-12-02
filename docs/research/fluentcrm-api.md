@@ -872,3 +872,7 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
     - Companies module off: the node assumes the company routes are then not registered (404 `rest_no_route`) and says "Turn on Companies in FluentCRM > Settings > Experimental Features". Both the status code and the menu path are unverified.
     - `GET /companies/0?find_by=name&find_by_value=…` (Get company by name, email or phone): the node puts `0` in the path, like `get_by_email` for contacts.
     - `POST /companies/do-bulk-action` with `company_ids`: whether it ever answers `is_completed: false` for an ID list. The node repeats from `last_company_id` (sent as `last_id`) until it is true.
+    - Send Email sends `campaign.settings: {}` and `design_template: simple`, copied from the API reference example. Check the email arrives with that shape, or read the real values from `GET /subscribers/{id}/emails/template-mock`.
+    - SMS Status values for Set Property: the node takes free text because the allowed values aren't documented.
+    - The exact 422 body for Track Event with event tracking off (the reference shows `error_code` but no example). The node adds a hint naming the setting to any 422 from that route.
+    - `GET /subscribers/search-contacts` returns `contacts` keyed by ID; check whether a PHP list comes back as an array when the keys are sequential. The node handles both.
