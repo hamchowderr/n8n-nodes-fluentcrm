@@ -166,6 +166,18 @@ describe('postReceive helpers', () => {
 		expect(out).toHaveLength(2);
 	});
 
+	it('unwrap reads a paginator or a plain array at the same path', async () => {
+		const { ctx } = context({});
+		const paged = await unwrap('tags').call(ctx, items({ tags: { data: [{ id: 1 }] } }), ok({}));
+		const plain = await unwrap('lists').call(
+			ctx,
+			items({ lists: [{ id: 1 }, { id: 2 }], pagination: { total: 2 } }),
+			ok({}),
+		);
+		expect(paged.map((item) => item.json.id)).toEqual([1]);
+		expect(plain.map((item) => item.json.id)).toEqual([1, 2]);
+	});
+
 	it('simplify keeps the listed fields only when on', async () => {
 		const on = context({ simplify: true }).ctx;
 		const off = context({ simplify: false }).ctx;

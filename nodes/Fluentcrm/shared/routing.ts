@@ -17,7 +17,7 @@ import type {
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { pathSegment } from './connection';
 import { failureInSuccess, fluentApiError } from './errors';
-import { fluentApiRequest, getPath } from './transport';
+import { fluentApiRequest, getPath, recordsAt } from './transport';
 
 /**
  * Declarative routing helpers. Every operation's routing is built with
@@ -279,6 +279,10 @@ export function unwrap(path: string): PostReceiveAction {
 	): Promise<INodeExecutionData[]> {
 		const value = getPath(items[0]?.json, path);
 		if (Array.isArray(value)) return value.map((json) => ({ json: json as IDataObject }));
+		// A paginator object: its records are in `data`.
+		if (value && typeof value === 'object' && Array.isArray((value as IDataObject).data)) {
+			return recordsAt(items[0]?.json, path).map((json) => ({ json }));
+		}
 		if (value && typeof value === 'object') return [{ json: value as IDataObject }];
 		return [];
 	};

@@ -84,6 +84,18 @@ export function getPath(source: unknown, path: string): unknown {
 }
 
 /**
+ * Reads the records at `path`. WPFluent lists come either as an array
+ * (`{ lists: [...], pagination }`, verified on FluentCRM 3.3.5) or as a
+ * paginator (`{ tags: { data: [...], last_page } }`); both give the array.
+ */
+export function recordsAt(source: unknown, path: string): IDataObject[] {
+	const value = getPath(source, path);
+	if (Array.isArray(value)) return value as IDataObject[];
+	const data = value && typeof value === 'object' ? (value as IDataObject).data : undefined;
+	return Array.isArray(data) ? (data as IDataObject[]) : [];
+}
+
+/**
  * Pages through a WPFluent list endpoint with `page` + `per_page` in the query
  * string. `dataPath` is where the records sit, e.g. `subscribers.data`.
  */
@@ -107,8 +119,7 @@ export async function fluentApiRequestAllItems(
 			undefined,
 			extras,
 		);
-		const records = getPath(response, dataPath);
-		const pageItems = Array.isArray(records) ? (records as IDataObject[]) : [];
+		const pageItems = recordsAt(response, dataPath);
 		results.push(...pageItems);
 		if (pageItems.length < perPage) break;
 		if (limit > 0 && results.length >= limit) break;

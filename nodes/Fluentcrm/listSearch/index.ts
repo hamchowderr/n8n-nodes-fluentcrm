@@ -5,7 +5,12 @@ import type {
 	INodeListSearchResult,
 	INodePropertyOptions,
 } from 'n8n-workflow';
-import { fluentApiRequest, fluentApiRequestAllItems, getPath } from '../shared/transport';
+import {
+	fluentApiRequest,
+	fluentApiRequestAllItems,
+	getPath,
+	recordsAt,
+} from '../shared/transport';
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -26,14 +31,16 @@ function makeSearch(
 		const qs: IDataObject = { ...extraQs, page, per_page: SEARCH_PAGE_SIZE };
 		if (filter) qs.search = filter;
 		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, { pro });
-		const records = getPath(response, dataPath);
-		const list = Array.isArray(records) ? (records as IDataObject[]) : [];
+		const list = recordsAt(response, dataPath);
 		const results: INodeListSearchItems[] = list.map((record) => ({
 			name: label(record),
 			value: String(record.id),
 		}));
-		const lastPage = Number(getPath(response, `${dataPath.split('.')[0]}.last_page`) ?? page);
-		return { results, paginationToken: page < lastPage ? String(page + 1) : undefined };
+		// Paginators carry last_page; plain arrays don't, so a full page means "maybe more".
+		const lastPage = getPath(response, `${dataPath.split('.')[0]}.last_page`);
+		const more =
+			lastPage !== undefined ? page < Number(lastPage) : list.length >= SEARCH_PAGE_SIZE;
+		return { results, paginationToken: more ? String(page + 1) : undefined };
 	};
 }
 
@@ -45,7 +52,7 @@ function contactLabel(record: IDataObject): string {
 export const listSearch = {
 	searchContacts: makeSearch('/subscribers', 'subscribers.data', contactLabel),
 	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
-	searchLists: makeSearch('/lists', 'lists.data', (r) => String(r.title), { exclude_counts: 1 }),
+	searchLists: makeSearch('/lists', 'lists', (r) => String(r.title), { exclude_counts: 1 }),
 	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name)),
 	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, true),
 };
@@ -69,7 +76,7 @@ export const loadOptions = {
 		return await allOptions.call(this, '/tags', 'tags.data');
 	},
 	async getLists(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-		return await allOptions.call(this, '/lists', 'lists.data');
+		return await allOptions.call(this, '/lists', 'lists');
 	},
 	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/companies', 'companies.data', 'name');
