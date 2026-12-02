@@ -13,6 +13,8 @@ export interface ErrorContext {
 	/** The operation belongs to an optional module; a missing route then means "the module is off". */
 	module?: string;
 	itemIndex?: number;
+	/** Added to the description of a 400 or 422 answer. */
+	hint?: string;
 }
 
 function asObject(body: unknown): IDataObject {
@@ -134,9 +136,14 @@ export function fluentApiError(
 			vendorMessage && details.length === 0
 				? vendorMessage
 				: `${PLUGIN_LABEL} didn't accept the data sent`,
-			details.length > 0
-				? `Fix these fields and run the node again: ${details.join('; ')}`
-				: 'Check the values in the node parameters and run the node again.',
+			[
+				details.length > 0
+					? `Fix these fields and run the node again: ${details.join('; ')}`
+					: 'Check the values in the node parameters and run the node again.',
+				context.hint,
+			]
+				.filter(Boolean)
+				.join(' '),
 		);
 	}
 
