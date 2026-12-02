@@ -27,6 +27,12 @@ describe('fluentApiError', () => {
 		expect(error.message).toContain('FluentCRM Pro');
 	});
 
+	it('maps a missing module route to the turn-it-on message', () => {
+		const error = fluentApiError(node, 404, { code: 'rest_no_route' }, { module: 'Companies' });
+		expect(error.message).toBe('The Companies module is off in FluentCRM');
+		expect(error.description).toContain('Experimental Features');
+	});
+
 	it('does not blame Pro for a missing free route', () => {
 		const error = fluentApiError(node, 404, { code: 'rest_no_route' });
 		expect(error.message).not.toContain('Pro');
