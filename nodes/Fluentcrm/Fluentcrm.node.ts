@@ -4,6 +4,7 @@ import { companyFieldsDescription, companyOperations } from './resources/company
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
 import { listResource, tagResource } from './resources/segment';
+import { sequenceFields, sequenceOperations } from './resources/sequence';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -40,6 +41,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Company', value: 'company' },
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
+					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Tag', value: 'tag' },
 				],
@@ -55,6 +57,8 @@ export class Fluentcrm implements INodeType {
 			...listResource.fields,
 			companyOperations,
 			...companyFieldsDescription,
+			sequenceOperations,
+			...sequenceFields,
 		],
 	};
 
