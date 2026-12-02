@@ -48,6 +48,20 @@ describe('listSearch', () => {
 	});
 });
 
+describe('lists (plain array plus pagination, FluentCRM 3.3.5)', () => {
+	it('reads the array under lists', async () => {
+		const { ctx } = loader([{ lists: [{ id: 4, title: 'News' }], pagination: { total: 1 } }]);
+		const out = await listSearch.searchLists.call(ctx);
+		expect(out.results).toEqual([{ name: 'News', value: '4' }]);
+		expect(out.paginationToken).toBeUndefined();
+	});
+
+	it('loads list options from the array', async () => {
+		const { ctx } = loader([{ lists: [{ id: 4, title: 'News' }], pagination: { total: 1 } }]);
+		expect(await loadOptions.getLists.call(ctx)).toEqual([{ name: 'News', value: 4 }]);
+	});
+});
+
 describe('loadOptions', () => {
 	it('sorts tags by name', async () => {
 		const { ctx } = loader([

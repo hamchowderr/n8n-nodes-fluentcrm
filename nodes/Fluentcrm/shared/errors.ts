@@ -39,7 +39,7 @@ export function validationMessages(body: IDataObject): string[] {
 		body.errors && typeof body.errors === 'object' ? (body.errors as IDataObject) : body;
 	const messages: string[] = [];
 	for (const [field, value] of Object.entries(source)) {
-		if (['message', 'code', 'data', 'errors', 'status'].includes(field)) continue;
+		if (['message', 'code', 'error_code', 'data', 'errors', 'status'].includes(field)) continue;
 		if (typeof value === 'string') {
 			messages.push(`${field}: ${value}`);
 		} else if (Array.isArray(value)) {
@@ -125,8 +125,10 @@ export function fluentApiError(
 	}
 
 	if (statusCode === 404 || (statusCode === 422 && /not found/i.test(vendorMessage))) {
+		// Laravel's findOrFail text ("No query results for model [...]") isn't for people.
+		const readable = vendorMessage && !/^No query results for model/i.test(vendorMessage);
 		return build(
-			vendorMessage || `${PLUGIN_LABEL} couldn't find that record`,
+			readable ? vendorMessage : `${PLUGIN_LABEL} couldn't find that record`,
 			'Check the ID or email in the node parameters. The record may have been deleted.',
 		);
 	}
