@@ -16,7 +16,9 @@ function loader(bodies: unknown[]) {
 	for (const body of bodies) request.mockResolvedValueOnce({ statusCode: 200, body });
 	const partial: Partial<ILoadOptionsFunctions> = {
 		getNode: () => node,
-		helpers: { httpRequestWithAuthentication: request } as unknown as ILoadOptionsFunctions['helpers'],
+		helpers: {
+			httpRequestWithAuthentication: request,
+		} as unknown as ILoadOptionsFunctions['helpers'],
 	};
 	return { ctx: partial as ILoadOptionsFunctions, request };
 }
@@ -48,9 +50,23 @@ describe('listSearch', () => {
 
 describe('loadOptions', () => {
 	it('sorts tags by name', async () => {
-		const { ctx } = loader([{ tags: { data: [{ id: 2, title: 'b' }, { id: 1, title: 'a' }] } }]);
+		const { ctx } = loader([
+			{
+				tags: {
+					data: [
+						{ id: 2, title: 'b' },
+						{ id: 1, title: 'a' },
+					],
+				},
+			},
+		]);
 		const out = await loadOptions.getTags.call(ctx);
 		expect(out.map((o) => o.name)).toEqual(['a', 'b']);
+	});
+
+	it('labels companies by name', async () => {
+		const { ctx } = loader([{ companies: { data: [{ id: 5, name: 'Acme' }] } }]);
+		expect(await loadOptions.getCompanies.call(ctx)).toEqual([{ name: 'Acme', value: 5 }]);
 	});
 
 	it('maps custom fields to their slugs', async () => {
@@ -58,6 +74,8 @@ describe('loadOptions', () => {
 			{ fields: [{ label: 'Company Size', slug: 'company_size', type: 'number' }, { label: 'x' }] },
 		]);
 		const out = await loadOptions.getCustomFields.call(ctx);
-		expect(out).toEqual([{ name: 'Company Size', value: 'company_size', description: 'Type: number' }]);
+		expect(out).toEqual([
+			{ name: 'Company Size', value: 'company_size', description: 'Type: number' },
+		]);
 	});
 });
