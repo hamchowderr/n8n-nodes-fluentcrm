@@ -38,6 +38,11 @@ export interface OperationSpec {
 	rootProperty?: string;
 	/** Replace the response with `{ deleted: true }`. */
 	deleted?: boolean;
+	/**
+	 * Parameter (path) whose value 'returnNothing' turns a not-found answer
+	 * (404 or 422, not a missing route) into no output items instead of an error.
+	 */
+	notFoundParameter?: string;
 	/** Fields kept when the 'Simplify' parameter is on. */
 	simplifyFields?: string[];
 	/** Extra preSend steps, run after path parameters are resolved. */
@@ -227,7 +232,9 @@ export function refetch(getPathTemplate: string, rootProperty = ''): PostReceive
 }
 
 /** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
-export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>): PostReceiveAction {
+export function checkResponse(
+	spec: Pick<OperationSpec, 'pro' | 'rootProperty' | 'notFoundParameter'>,
+): PostReceiveAction {
 	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
 	return async function (
 		this: IExecuteSingleFunctions,
@@ -235,6 +242,14 @@ export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>)
 		response: IN8nHttpFullResponse,
 	): Promise<INodeExecutionData[]> {
 		const itemIndex = itemIndexOf(this);
+		if (
+			spec.notFoundParameter &&
+			(response.statusCode === 404 || response.statusCode === 422) &&
+			(response.body as IDataObject | undefined)?.code !== 'rest_no_route' &&
+			this.getNodeParameter(spec.notFoundParameter, 'error') === 'returnNothing'
+		) {
+			return [];
+		}
 		if (response.statusCode >= 300) {
 			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
 				pro: spec.pro,

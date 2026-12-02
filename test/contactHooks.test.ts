@@ -7,7 +7,12 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
-import { syncSegments, upsertResult } from '../nodes/Fluentcrm/resources/contact/hooks';
+import {
+	deletedMany,
+	deleteManyBody,
+	syncSegments,
+	upsertResult,
+} from '../nodes/Fluentcrm/resources/contact/hooks';
 
 const node: INode = {
 	id: 'node-1',
@@ -40,7 +45,9 @@ function context(
 		getNode: () => node,
 		getItemIndex: () => 0,
 		getNodeParameter: getNodeParameter as IExecuteSingleFunctions['getNodeParameter'],
-		helpers: { httpRequestWithAuthentication: request } as unknown as IExecuteSingleFunctions['helpers'],
+		helpers: {
+			httpRequestWithAuthentication: request,
+		} as unknown as IExecuteSingleFunctions['helpers'],
 	};
 	return { ctx: partial as IExecuteSingleFunctions, request };
 }
@@ -52,7 +59,9 @@ const ok = (body: unknown): IN8nHttpFullResponse => ({ statusCode: 200, headers:
 describe('syncSegments', () => {
 	it('syncSegments builds an ID-matched body', async () => {
 		const { ctx } = context({ contactId: rl('id', '9'), tags: ['5', 6] });
-		const out = await syncSegments('tags', 'detach').call(ctx, { url: '/subscribers/sync-segments' });
+		const out = await syncSegments('tags', 'detach').call(ctx, {
+			url: '/subscribers/sync-segments',
+		});
 		expect(out.body).toEqual({ subscribers: [9], type: 'tags', detach: [5, 6], find_by: 'id' });
 	});
 });
@@ -71,7 +80,35 @@ describe('upsertResult', () => {
 	it('throws when the contact was rejected', async () => {
 		const { ctx } = context({ email: 'bad' });
 		await expect(
-			upsertResult.call(ctx, items({ created: [], updated: [], invalids: [{ email: 'bad' }] }), ok({})),
+			upsertResult.call(
+				ctx,
+				items({ created: [], updated: [], invalids: [{ email: 'bad' }] }),
+				ok({}),
+			),
 		).rejects.toBeInstanceOf(NodeApiError);
+	});
+});
+
+describe('Delete Many', () => {
+	it('sends the IDs as numbers', async () => {
+		const { ctx } = context({ contactIds: ' 12, 15,40 ' });
+		const out = await deleteManyBody.call(ctx, { url: '/subscribers', method: 'DELETE' });
+		expect(out.body).toEqual({ subscribers: [12, 15, 40] });
+	});
+
+	it('accepts an array from an expression', async () => {
+		const { ctx } = context({ contactIds: [3, '4'] });
+		const out = await deleteManyBody.call(ctx, { url: '/subscribers', method: 'DELETE' });
+		expect(out.body).toEqual({ subscribers: [3, 4] });
+	});
+
+	it('names a value that is not an ID', async () => {
+		const { ctx } = context({ contactIds: '12, abc' });
+		await expect(deleteManyBody.call(ctx, { url: '/subscribers' })).rejects.toThrow(/'abc'/);
+	});
+
+	it('reports the count', async () => {
+		const { ctx } = context({ contactIds: '12, 15' });
+		expect((await deletedMany.call(ctx, [], ok({})))[0].json).toEqual({ deleted: true, count: 2 });
 	});
 });
