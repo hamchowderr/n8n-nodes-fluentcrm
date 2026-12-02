@@ -125,7 +125,8 @@ function segmentResource(kind: 'tag' | 'list'): {
 				routing: operationRouting({
 					method: 'GET',
 					path: `/${plural}`,
-					rootProperty: `${plural}.data`,
+					// Tags come as a paginator, lists (3.3.5) as a plain array; unwrap reads both.
+					rootProperty: plural,
 				}),
 			},
 			{
