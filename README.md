@@ -28,9 +28,9 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | Contact Note | Create, Bulk Delete, Delete, Get Many, Update |
 | Tag | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
 | List | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
-| Company | Create, Bulk Delete, Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts |
+| Company | Create, Bulk Delete, Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts, Set Property |
 | Company Note | Create, Bulk Delete, Delete, Get Many, Update |
-| Email Sequence (FluentCRM Pro) | Get, Get Many |
+| Email Sequence (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update, Add Contacts, Remove Contacts, Get Contacts |
 
 Creating a contact sends no double opt-in email unless you turn on **Send Double Opt-In Email**.
 
@@ -41,12 +41,13 @@ The node can be used as a tool by n8n AI agents.
 **FluentCRM Trigger** (polling)
 
 - New Contact
+- Updated Contact (leaves out contacts that were just added, unless you turn on **Include New Contacts**)
 
 The trigger checks FluentCRM on the schedule you set and starts the workflow once for each new record. The first check after you activate the workflow only records where to start, so older records don't start it.
 
 Operations marked FluentCRM Pro need the Pro add-on on your site. Without it, the node tells you so instead of failing with a 404.
 
-Companies are an optional FluentCRM module. If it is off, company operations tell you to turn it on; the node never turns it on itself.
+Companies are an optional FluentCRM module. If it is off, FluentCRM refuses company requests and the node tells you where to turn it on; the node never turns it on itself.
 
 ## Credentials
 
@@ -88,7 +89,8 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Send Email** sends a one-off email to one contact. FluentCRM only sends it to contacts whose status is Subscribed or Transactional.
 - **Track Event** needs event tracking turned on in FluentCRM > Settings > Experimental Features.
 - **Set Property** changes one field (status, contact type, photo, company or SMS status) on several contacts at once.
-- **Update** for a tag, list or company changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
+- **Add Contacts** on an email sequence starts it for everyone in the lists and tags you pick, minus any you exclude. Contacts already in the sequence are skipped.
+- **Update** for a tag, list, company or email sequence changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ## Resources
 
