@@ -1,6 +1,7 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 import { listSearch, loadOptions } from './listSearch';
 import { contactFieldsDescription, contactOperations } from './resources/contact';
+import { listResource, tagResource } from './resources/segment';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -35,11 +36,17 @@ export class Fluentcrm implements INodeType {
 				noDataExpression: true,
 				options: [
 					{ name: 'Contact', value: 'contact' },
+					{ name: 'List', value: 'list' },
+					{ name: 'Tag', value: 'tag' },
 				],
 				default: 'contact',
 			},
 			contactOperations,
 			...contactFieldsDescription,
+			tagResource.operations,
+			...tagResource.fields,
+			listResource.operations,
+			...listResource.fields,
 		],
 	};
 
