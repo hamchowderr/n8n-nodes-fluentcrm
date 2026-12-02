@@ -28,7 +28,8 @@ const GET_PATH = '/companies/{companyId}';
  * route answers 403 (CompanyPolicy checks Helper::isCompanyEnabled()).
  */
 export const COMPANIES_MODULE = 'Companies';
-const module = COMPANIES_MODULE;
+/** Not named `module`: a top-level `module` clashes with CommonJS in the built file. */
+const companiesModule = COMPANIES_MODULE;
 
 /** Company locator for Get: adds look-ups by name, email and phone (`find_by`). */
 const lookupMode = (displayName: string, name: string, placeholder: string) => ({
@@ -100,7 +101,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'POST',
 				path: '/companies/attach-subscribers',
-				module,
+				module: companiesModule,
 				preSend: [companyIdsBody, idListBody('contactIds', 'Contact IDs', 'subscriber_ids')],
 				postReceive: [contactsChanged('attached')],
 			}),
@@ -113,7 +114,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'POST',
 				path: '/companies/do-bulk-action',
-				module,
+				module: companiesModule,
 				preSend: [
 					addToBody({ action_name: 'delete_companies' }),
 					idListBody('companyIds', 'Company IDs', 'company_ids'),
@@ -129,7 +130,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'POST',
 				path: '/companies',
-				module,
+				module: companiesModule,
 				rootProperty: 'company',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 			}),
@@ -139,7 +140,7 @@ export const companyOperations: INodeProperties = {
 			value: 'delete',
 			action: 'Delete company',
 			description: 'Permanently remove a company',
-			routing: operationRouting({ method: 'DELETE', path: GET_PATH, module, deleted: true }),
+			routing: operationRouting({ method: 'DELETE', path: GET_PATH, module: companiesModule, deleted: true }),
 		},
 		{
 			name: 'Get',
@@ -149,7 +150,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: GET_PATH,
-				module,
+				module: companiesModule,
 				findBy: { parameter: 'companyId', label: 'Company' },
 				notFoundParameter: 'options.ifNotFound',
 				rootProperty: 'company',
@@ -164,7 +165,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: '/companies',
-				module,
+				module: companiesModule,
 				rootProperty: 'companies.data',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 			}),
@@ -177,7 +178,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'POST',
 				path: '/companies/detach-subscribers',
-				module,
+				module: companiesModule,
 				preSend: [companyIdsBody, idListBody('contactIds', 'Contact IDs', 'subscriber_ids')],
 				postReceive: [contactsChanged('detached')],
 			}),
@@ -190,7 +191,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: '/companies/search',
-				module,
+				module: companiesModule,
 				rootProperty: 'results',
 			}),
 		},
@@ -202,7 +203,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'PUT',
 				path: '/companies/companies-property',
-				module,
+				module: companiesModule,
 				preSend: [setPropertyCompanies],
 			}),
 		},
@@ -214,7 +215,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'PUT',
 				path: GET_PATH,
-				module,
+				module: companiesModule,
 				rootProperty: 'company',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 				preSend: [keepCurrentValue(GET_PATH, 'company', '', 'name')],
