@@ -39,7 +39,8 @@
       "dist/credentials/FluentcrmApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Fluentcrm/Fluentcrm.node.js"
+      "dist/nodes/Fluentcrm/Fluentcrm.node.js",
+      "dist/nodes/FluentcrmTrigger/FluentcrmTrigger.node.js"
     ]
   },
   "devDependencies": {
