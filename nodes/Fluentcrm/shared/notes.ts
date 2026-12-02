@@ -31,7 +31,7 @@ export function noteResource(spec: NoteResourceSpec): {
 	operations: INodeProperties;
 	fields: INodeProperties[];
 } {
-	const { owner, module } = spec;
+	const { owner, module: moduleName } = spec;
 	const show = (operation: string[]) => ({ resource: [spec.resource], operation });
 	const base = `${spec.basePath}/{${spec.locator.name}}/notes`;
 
@@ -50,7 +50,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				routing: operationRouting({
 					method: 'POST',
 					path: `${base}/bulk-delete`,
-					module,
+					module: moduleName,
 					preSend: [idListBody('noteIds', 'Note IDs', 'note_ids')],
 					postReceive: [deletedCount('noteIds')],
 				}),
@@ -60,7 +60,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				value: 'create',
 				action: `Create ${owner} note`,
 				description: `Add a note to a ${owner}`,
-				routing: operationRouting({ method: 'POST', path: base, module, rootProperty: 'note' }),
+				routing: operationRouting({ method: 'POST', path: base, module: moduleName, rootProperty: 'note' }),
 			},
 			{
 				name: 'Delete',
@@ -70,7 +70,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				routing: operationRouting({
 					method: 'DELETE',
 					path: `${base}/{noteId}`,
-					module,
+					module: moduleName,
 					deleted: true,
 				}),
 			},
@@ -82,7 +82,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				routing: operationRouting({
 					method: 'GET',
 					path: base,
-					module,
+					module: moduleName,
 					rootProperty: 'notes.data',
 				}),
 			},
@@ -94,7 +94,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				routing: operationRouting({
 					method: 'PUT',
 					path: `${base}/{noteId}`,
-					module,
+					module: moduleName,
 					rootProperty: 'note',
 				}),
 			},
