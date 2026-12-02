@@ -876,3 +876,5 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
     - SMS Status values for Set Property: the node takes free text because the allowed values aren't documented.
     - The exact 422 body for Track Event with event tracking off (the reference shows `error_code` but no example). The node adds a hint naming the setting to any 422 from that route.
     - `GET /subscribers/search-contacts` returns `contacts` keyed by ID; check whether a PHP list comes back as an array when the keys are sequential. The node handles both.
+    - Sequence Add Contacts repeats `POST /sequences/{id}/subscribers` with `page: next_page` while `remaining` is above 0. Check that `remaining` reaches 0 and that a repeat with the same body doesn't add anyone twice.
+    - Sequence Update sends only `title`; check that leaving `settings` out keeps the sequence's mailer settings.
