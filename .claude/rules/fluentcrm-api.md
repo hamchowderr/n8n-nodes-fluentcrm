@@ -14,6 +14,9 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - `PUT /custom-fields/contacts` replaces every field definition: read, merge, write (research, 2026-10-09).
   - `sync-segments` matches by slug unless `find_by=id` (research, 2026-10-09).
   - `/subscribers` sorts by `updated_at` (allow-listed in `ContactsQuery::SORTABLE_COLUMNS`), with `id` as the tie-break (plugin source 3.3.5, 2026-12-02).
+  - `GET /lists` returns `{ lists: [...], pagination }`, not a paginator; tags still use `tags.data` (live, 3.3.5, 2026-12-02).
+  - Companies off: company routes answer 403, not 404 (live and source, 3.3.5, 2026-12-02).
+  - Tag and list changes don't touch a contact's `updated_at` (live, 3.3.5, 2026-12-02).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 
 - Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
