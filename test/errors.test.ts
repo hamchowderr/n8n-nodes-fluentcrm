@@ -27,6 +27,16 @@ describe('fluentApiError', () => {
 		expect(error.message).toContain('FluentCRM Pro');
 	});
 
+	it('adds the operation hint to a 422 description', () => {
+		const error = fluentApiError(
+			node,
+			422,
+			{ message: 'Event tracking is disabled' },
+			{ hint: 'Turn on event tracking.' },
+		);
+		expect(error.description).toContain('Turn on event tracking.');
+	});
+
 	it('does not blame Pro for a missing free route', () => {
 		const error = fluentApiError(node, 404, { code: 'rest_no_route' });
 		expect(error.message).not.toContain('Pro');
