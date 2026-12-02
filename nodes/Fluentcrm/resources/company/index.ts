@@ -1,14 +1,110 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeExecutionData,
+	INodeProperties,
+	IN8nHttpFullResponse,
+	JsonObject,
+	PostReceiveAction,
+	PreSendAction,
+} from 'n8n-workflow';
+import { NodeApiError } from 'n8n-workflow';
 import { COMPANY_SIMPLE_FIELDS, companyLocator } from '../../shared/descriptions';
 import {
+	addToBody,
 	getManyFields,
+	idList,
+	idListBody,
 	keepCurrentValue,
 	operationRouting,
+	resolveIdParameter,
 	simplifyField,
 } from '../../shared/routing';
+import { fluentApiRequest } from '../../shared/transport';
 
 const show = (operation: string[]) => ({ resource: ['company'], operation });
 const GET_PATH = '/companies/{companyId}';
+
+/** Companies are an optional FluentCRM module; its routes are missing while it is off. */
+export const COMPANIES_MODULE = 'Companies';
+const module = COMPANIES_MODULE;
+
+/** Company locator for Get: adds look-ups by name, email and phone (`find_by`). */
+const lookupMode = (displayName: string, name: string, placeholder: string) => ({
+	displayName,
+	name,
+	type: 'string' as const,
+	placeholder,
+});
+export const companyGetLocator: INodeProperties = {
+	...companyLocator,
+	modes: [
+		...(companyLocator.modes ?? []),
+		lookupMode('By Name', 'name', 'e.g. Acme Inc'),
+		lookupMode('By Email', 'email', 'e.g. hello@example.com'),
+		lookupMode('By Phone', 'phone', 'e.g. +4930123456'),
+	],
+};
+
+/** preSend: puts the chosen company in `company_ids`. */
+export const companyIdsBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const companyId = await resolveIdParameter.call(this, 'companyId');
+	return {
+		...requestOptions,
+		body: { ...((requestOptions.body as IDataObject) ?? {}), company_ids: [Number(companyId)] },
+	};
+};
+
+/** postReceive factory for attach and detach: `{ [flag]: true, count }`. */
+export function contactsChanged(flag: 'attached' | 'detached'): PostReceiveAction {
+	return async function (this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
+		const count = idList.call(this, 'contactIds', 'Contact IDs').length;
+		return [{ json: { [flag]: true, count } }];
+	};
+}
+
+const MAX_BULK_ROUNDS = 1_000;
+
+/**
+ * postReceive: FluentCRM runs company bulk actions in rounds. While the answer
+ * says `is_completed: false`, the request is sent again from `last_company_id`.
+ */
+export const finishBulkDelete: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+	_items: INodeExecutionData[],
+	response: IN8nHttpFullResponse,
+): Promise<INodeExecutionData[]> {
+	const ids = idList.call(this, 'companyIds', 'Company IDs');
+	let body = (response.body ?? {}) as IDataObject;
+	let itemIndex = 0;
+	try {
+		itemIndex = this.getItemIndex();
+	} catch {
+		itemIndex = 0;
+	}
+	for (let round = 0; body.is_completed === false; round++) {
+		if (round >= MAX_BULK_ROUNDS) {
+			throw new NodeApiError(this.getNode(), body as JsonObject, {
+				message: `FluentCRM didn't finish deleting the companies [item ${itemIndex}]`,
+				description: 'Run the node again; companies already deleted are skipped.',
+				itemIndex,
+			});
+		}
+		body = (await fluentApiRequest.call(
+			this,
+			'POST',
+			'/companies/do-bulk-action',
+			{},
+			{ action_name: 'delete_companies', company_ids: ids, last_id: body.last_company_id },
+			{ module, itemIndex },
+		)) as IDataObject;
+	}
+	return [{ json: { deleted: true, count: ids.length } }];
+};
 
 export const companyOperations: INodeProperties = {
 	displayName: 'Operation',
@@ -18,6 +114,35 @@ export const companyOperations: INodeProperties = {
 	displayOptions: { show: { resource: ['company'] } },
 	options: [
 		{
+			name: 'Add Contacts',
+			value: 'attachContacts',
+			action: 'Add contacts to company',
+			description: 'Link contacts to a company',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/companies/attach-subscribers',
+				module,
+				preSend: [companyIdsBody, idListBody('contactIds', 'Contact IDs', 'subscriber_ids')],
+				postReceive: [contactsChanged('attached')],
+			}),
+		},
+		{
+			name: 'Bulk Delete',
+			value: 'bulkDelete',
+			action: 'Bulk delete companies',
+			description: 'Permanently remove several companies by ID',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/companies/do-bulk-action',
+				module,
+				preSend: [
+					addToBody({ action_name: 'delete_companies' }),
+					idListBody('companyIds', 'Company IDs', 'company_ids'),
+				],
+				postReceive: [finishBulkDelete],
+			}),
+		},
+		{
 			name: 'Create',
 			value: 'create',
 			action: 'Create company',
@@ -25,6 +150,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'POST',
 				path: '/companies',
+				module,
 				rootProperty: 'company',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 			}),
@@ -34,16 +160,19 @@ export const companyOperations: INodeProperties = {
 			value: 'delete',
 			action: 'Delete company',
 			description: 'Permanently remove a company',
-			routing: operationRouting({ method: 'DELETE', path: GET_PATH, deleted: true }),
+			routing: operationRouting({ method: 'DELETE', path: GET_PATH, module, deleted: true }),
 		},
 		{
 			name: 'Get',
 			value: 'get',
 			action: 'Get company',
-			description: 'Retrieve a company by ID',
+			description: 'Retrieve a company by ID, name, email or phone',
 			routing: operationRouting({
 				method: 'GET',
 				path: GET_PATH,
+				module,
+				findBy: { parameter: 'companyId', label: 'Company' },
+				notFoundParameter: 'options.ifNotFound',
 				rootProperty: 'company',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 			}),
@@ -56,8 +185,34 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: '/companies',
+				module,
 				rootProperty: 'companies.data',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Remove Contacts',
+			value: 'detachContacts',
+			action: 'Remove contacts from company',
+			description: 'Unlink contacts from a company. The contacts stay in FluentCRM.',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/companies/detach-subscribers',
+				module,
+				preSend: [companyIdsBody, idListBody('contactIds', 'Contact IDs', 'subscriber_ids')],
+				postReceive: [contactsChanged('detached')],
+			}),
+		},
+		{
+			name: 'Search',
+			value: 'search',
+			action: 'Search companies',
+			description: 'Find companies whose name matches a search term',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/companies/search',
+				module,
+				rootProperty: 'results',
 			}),
 		},
 		{
@@ -68,6 +223,7 @@ export const companyOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'PUT',
 				path: GET_PATH,
+				module,
 				rootProperty: 'company',
 				simplifyFields: COMPANY_SIMPLE_FIELDS,
 				preSend: [keepCurrentValue(GET_PATH, 'company', '', 'name')],
@@ -127,7 +283,71 @@ function companyFields(includeName: boolean): INodeProperties[] {
 }
 
 export const companyFieldsDescription: INodeProperties[] = [
-	{ ...companyLocator, displayOptions: { show: show(['delete', 'get', 'update']) } },
+	{
+		...companyLocator,
+		displayOptions: { show: show(['attachContacts', 'delete', 'detachContacts', 'update']) },
+	},
+	{ ...companyGetLocator, displayOptions: { show: show(['get']) } },
+	{
+		displayName: 'Contact IDs',
+		name: 'contactIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 12, 15, 40',
+		description: 'IDs of the contacts, separated by commas',
+		displayOptions: { show: show(['attachContacts', 'detachContacts']) },
+	},
+	{
+		displayName: 'Company IDs',
+		name: 'companyIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 3, 8',
+		description: 'IDs of the companies to delete, separated by commas',
+		displayOptions: { show: show(['bulkDelete']) },
+	},
+	{
+		displayName: 'Search',
+		name: 'search',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. acme',
+		description: 'Text to look for in company names',
+		displayOptions: { show: show(['search']) },
+		routing: { send: { type: 'query', property: 'search' } },
+	},
+	{
+		displayName: 'Options',
+		name: 'options',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: show(['get']) },
+		options: [
+			{
+				displayName: 'If No Company Found',
+				name: 'ifNotFound',
+				type: 'options',
+				default: 'error',
+				options: [
+					{
+						name: 'Return Nothing',
+						value: 'returnNothing',
+						description: 'Output no items and carry on',
+					},
+					{
+						name: 'Stop With Message',
+						value: 'error',
+						description: 'Stop the workflow with a message',
+					},
+				],
+				description: 'What to do when no company matches',
+			},
+		],
+	},
 	{
 		...text('Name', 'name', 'name', 'e.g. Acme Inc'),
 		required: true,
