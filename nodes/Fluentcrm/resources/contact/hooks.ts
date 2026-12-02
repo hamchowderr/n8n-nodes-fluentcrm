@@ -7,33 +7,11 @@ import type {
 	PostReceiveAction,
 	PreSendAction,
 } from 'n8n-workflow';
-import { NodeApiError, NodeOperationError } from 'n8n-workflow';
-import { resolveIdParameter } from '../../shared/routing';
+import { NodeApiError } from 'n8n-workflow';
+import { deletedCount, idListBody, resolveIdParameter } from '../../shared/routing';
 
-/**
- * preSend for Delete Many: 'Contact IDs' accepts a comma-separated list or an
- * array from an expression, and goes out as `{ subscribers: [ids] }`.
- */
-export const deleteManyBody: PreSendAction = async function (
-	this: IExecuteSingleFunctions,
-	requestOptions: IHttpRequestOptions,
-): Promise<IHttpRequestOptions> {
-	const raw = this.getNodeParameter('contactIds', '') as string | Array<string | number>;
-	const parts = Array.isArray(raw) ? raw.map(String) : String(raw).split(',');
-	const ids = parts.map((part) => part.trim()).filter((part) => part !== '');
-	const bad = ids.find((id) => !/^[0-9]+$/.test(id));
-	if (ids.length === 0 || bad !== undefined) {
-		throw new NodeOperationError(
-			this.getNode(),
-			bad === undefined ? "'Contact IDs' is empty" : `'${bad}' in 'Contact IDs' isn't a contact ID`,
-			{
-				description: 'Enter contact IDs separated by commas, e.g. 12, 15, 40.',
-				itemIndex: this.getItemIndex(),
-			},
-		);
-	}
-	return { ...requestOptions, body: { subscribers: ids.map(Number) } };
-};
+/** Delete Many: 'Contact IDs' goes out as `{ subscribers: [ids] }`. */
+export const deleteManyBody = idListBody('contactIds', 'Contact IDs', 'subscribers');
 
 /**
  * preSend factory for Add Tags, Remove Tags, Add to Lists and Remove from
@@ -67,18 +45,8 @@ export function syncSegments(
  * `updated` and `invalids` lists. This turns it into one item, or an error
  * when the contact was rejected. A contact in no list was left as it was.
  */
-/** postReceive for Delete Many: `{ deleted: true, count }`. */
-export const deletedMany: PostReceiveAction = async function (
-	this: IExecuteSingleFunctions,
-): Promise<INodeExecutionData[]> {
-	const raw = this.getNodeParameter('contactIds', '') as string | unknown[];
-	const count = Array.isArray(raw)
-		? raw.length
-		: String(raw)
-				.split(',')
-				.filter((part) => part.trim() !== '').length;
-	return [{ json: { deleted: true, count } }];
-};
+/** Delete Many: `{ deleted: true, count }`. */
+export const deletedMany = deletedCount('contactIds');
 
 export const upsertResult: PostReceiveAction = async function (
 	this: IExecuteSingleFunctions,
