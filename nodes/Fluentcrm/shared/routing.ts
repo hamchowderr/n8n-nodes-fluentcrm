@@ -34,10 +34,26 @@ export interface OperationSpec {
 	path: string;
 	/** The route comes from the Pro add-on. */
 	pro?: boolean;
+	/**
+	 * The route belongs to an optional FluentCRM module (e.g. 'Companies'). A
+	 * missing route then means the module is off.
+	 */
+	module?: string;
+	/**
+	 * Locator parameter (and its display name) whose extra modes (other than list and id) look the
+	 * record up by that field: the token becomes `0` and the query gets
+	 * `find_by=<mode>&find_by_value=<value>`.
+	 */
+	findBy?: { parameter: string; label: string };
 	/** Where the record (or list of records) sits in the response, e.g. `subscriber` or `subscribers.data`. */
 	rootProperty?: string;
 	/** Replace the response with `{ deleted: true }`. */
 	deleted?: boolean;
+	/**
+	 * Parameter (path) whose value 'returnNothing' turns a not-found answer
+	 * (404 or 422, not a missing route) into no output items instead of an error.
+	 */
+	notFoundParameter?: string;
 	/** Fields kept when the 'Simplify' parameter is on. */
 	simplifyFields?: string[];
 	/** Extra preSend steps, run after path parameters are resolved. */
@@ -98,10 +114,14 @@ export async function contactIdFromEmail(
 			});
 		}
 	}
-	throw new NodeOperationError(this.getNode(), `No contact has the email '${trimmed}' in 'Contact'`, {
-		description: 'Check the email address, or create the contact first.',
-		itemIndex,
-	});
+	throw new NodeOperationError(
+		this.getNode(),
+		`No contact has the email '${trimmed}' in 'Contact'`,
+		{
+			description: 'Check the email address, or create the contact first.',
+			itemIndex,
+		},
+	);
 }
 
 /**
@@ -118,7 +138,9 @@ export async function resolveIdParameter(
 		| number
 		| undefined;
 	const isLocator = typeof raw === 'object' && raw !== null;
-	let value: unknown = isLocator ? this.getNodeParameter(name, undefined, { extractValue: true }) : raw;
+	let value: unknown = isLocator
+		? this.getNodeParameter(name, undefined, { extractValue: true })
+		: raw;
 	if (isLocator && (raw as ResourceLocatorValue).mode === 'email') {
 		value = await contactIdFromEmail.call(this, String(value ?? ''));
 	}
@@ -227,7 +249,9 @@ export function refetch(getPathTemplate: string, rootProperty = ''): PostReceive
 }
 
 /** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
-export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>): PostReceiveAction {
+export function checkResponse(
+	spec: Pick<OperationSpec, 'pro' | 'module' | 'rootProperty' | 'notFoundParameter'>,
+): PostReceiveAction {
 	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
 	return async function (
 		this: IExecuteSingleFunctions,
@@ -235,9 +259,18 @@ export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>)
 		response: IN8nHttpFullResponse,
 	): Promise<INodeExecutionData[]> {
 		const itemIndex = itemIndexOf(this);
+		if (
+			spec.notFoundParameter &&
+			(response.statusCode === 404 || response.statusCode === 422) &&
+			(response.body as IDataObject | undefined)?.code !== 'rest_no_route' &&
+			this.getNodeParameter(spec.notFoundParameter, 'error') === 'returnNothing'
+		) {
+			return [];
+		}
 		if (response.statusCode >= 300) {
 			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
 				pro: spec.pro,
+				module: spec.module,
 				itemIndex,
 			});
 		}
@@ -311,6 +344,35 @@ export async function paginateAll(
 	return results;
 }
 
+/**
+ * preSend factory: when locator `name` is in a lookup mode (anything but list
+ * and id), sends `find_by` + `find_by_value` and puts `0` in the path.
+ */
+export function findByLocator(name: string, label: string): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const raw = this.getNodeParameter(name, undefined, { extractValue: false }) as
+			| ResourceLocatorValue
+			| undefined;
+		const mode = typeof raw === 'object' && raw !== null ? raw.mode : undefined;
+		if (!mode || mode === 'list' || mode === 'id') return requestOptions;
+		const value = String(this.getNodeParameter(name, '', { extractValue: true }) ?? '').trim();
+		if (value === '') {
+			throw new NodeOperationError(this.getNode(), `'${label}' is empty`, {
+				description: 'Enter the value to look the record up by.',
+				itemIndex: itemIndexOf(this),
+			});
+		}
+		return {
+			...requestOptions,
+			url: String(requestOptions.url ?? '').replace(`{${name}}`, '0'),
+			qs: { ...((requestOptions.qs as IDataObject) ?? {}), find_by: mode, find_by_value: value },
+		};
+	};
+}
+
 /** Builds the `routing` for one operation option. */
 export function operationRouting(spec: OperationSpec): INodePropertyOptions['routing'] {
 	const postReceive: PostReceiveAction[] = [checkResponse(spec)];
@@ -324,7 +386,13 @@ export function operationRouting(spec: OperationSpec): INodePropertyOptions['rou
 
 	return {
 		request: { method: spec.method, url: spec.path },
-		send: { preSend: [resolvePathParameters, ...(spec.preSend ?? [])] },
+		send: {
+			preSend: [
+				...(spec.findBy ? [findByLocator(spec.findBy.parameter, spec.findBy.label)] : []),
+				resolvePathParameters,
+				...(spec.preSend ?? []),
+			],
+		},
 		output: { postReceive },
 	};
 }
@@ -378,6 +446,55 @@ export function addToBody(values: IDataObject): PreSendAction {
 		this: IExecuteSingleFunctions,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
-		return { ...requestOptions, body: { ...((requestOptions.body as IDataObject) ?? {}), ...values } };
+		return {
+			...requestOptions,
+			body: { ...((requestOptions.body as IDataObject) ?? {}), ...values },
+		};
+	};
+}
+
+/** Reads an ID-list parameter: a comma-separated string or an array from an expression. */
+export function idList(this: IExecuteSingleFunctions, name: string, label: string): number[] {
+	const raw = this.getNodeParameter(name, '') as string | Array<string | number>;
+	const parts = Array.isArray(raw) ? raw.map(String) : String(raw).split(',');
+	const ids = parts.map((part) => part.trim()).filter((part) => part !== '');
+	const bad = ids.find((id) => !/^[0-9]+$/.test(id));
+	if (ids.length === 0 || bad !== undefined) {
+		throw new NodeOperationError(
+			this.getNode(),
+			bad === undefined ? `'${label}' is empty` : `'${bad}' in '${label}' isn't an ID`,
+			{
+				description: 'Enter IDs separated by commas, e.g. 12, 15, 40.',
+				itemIndex: itemIndexOf(this),
+			},
+		);
+	}
+	return ids.map(Number);
+}
+
+/** preSend factory: sends the IDs in parameter `name` as `{ [bodyKey]: [ids] }`. */
+export function idListBody(name: string, label: string, bodyKey: string): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const ids = idList.call(this, name, label);
+		return {
+			...requestOptions,
+			body: { ...((requestOptions.body as IDataObject) ?? {}), [bodyKey]: ids },
+		};
+	};
+}
+
+/** postReceive factory for bulk deletes: `{ deleted: true, count }`. */
+export function deletedCount(name: string): PostReceiveAction {
+	return async function (this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
+		const raw = this.getNodeParameter(name, '') as string | unknown[];
+		const count = Array.isArray(raw)
+			? raw.length
+			: String(raw)
+					.split(',')
+					.filter((part) => part.trim() !== '').length;
+		return [{ json: { deleted: true, count } }];
 	};
 }
