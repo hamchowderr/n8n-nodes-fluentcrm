@@ -11,7 +11,12 @@ const node: INode = {
 	parameters: {},
 };
 
-function poller(mode: 'manual' | 'trigger', staticData: IDataObject, pages: IDataObject[][]) {
+function poller(
+	mode: 'manual' | 'trigger',
+	staticData: IDataObject,
+	pages: IDataObject[][],
+	parameters: IDataObject = { event: 'newContact' },
+) {
 	const request = vi.fn();
 	for (const data of pages) {
 		request.mockResolvedValueOnce({ statusCode: 200, body: { subscribers: { data } } });
@@ -19,7 +24,8 @@ function poller(mode: 'manual' | 'trigger', staticData: IDataObject, pages: IDat
 	const partial: Partial<IPollFunctions> = {
 		getNode: () => node,
 		getMode: () => mode,
-		getNodeParameter: (() => 'newContact') as unknown as IPollFunctions['getNodeParameter'],
+		getNodeParameter: ((name: string, fallback?: unknown) =>
+			name in parameters ? parameters[name] : fallback) as unknown as IPollFunctions['getNodeParameter'],
 		getWorkflowStaticData: () => staticData,
 		helpers: {
 			httpRequestWithAuthentication: request,
@@ -73,5 +79,61 @@ describe('FluentCRM Trigger', () => {
 		await trigger.poll.call(first.ctx);
 		const second = poller('trigger', state, [[{ id: 1 }]]);
 		expect((await trigger.poll.call(second.ctx))?.[0]).toHaveLength(1);
+	});
+
+	describe('Updated Contact', () => {
+		const updated = { event: 'updatedContact' };
+		const c = (id: number, updatedAt: string, createdAt = '2026-01-01 00:00:00') => ({
+			id,
+			updated_at: updatedAt,
+			created_at: createdAt,
+		});
+
+		it('sorts by updated_at and only sets the cursor on the first poll', async () => {
+			const state: IDataObject = {};
+			const { ctx, request } = poller('trigger', state, [[c(7, '2026-12-02 10:00:00')]], updated);
+			expect(await trigger.poll.call(ctx)).toBeNull();
+			expect(request.mock.calls[0][1].qs).toMatchObject({ sort_by: 'updated_at', sort_type: 'DESC' });
+			expect(state).toEqual({ updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] });
+		});
+
+		it('emits later changes and same-second changes not seen yet, oldest first', async () => {
+			const state: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] };
+			const { ctx } = poller(
+				'trigger',
+				state,
+				[
+					[
+						c(3, '2026-12-02 10:05:00'),
+						c(9, '2026-12-02 10:00:00'),
+						c(7, '2026-12-02 10:00:00'),
+						c(2, '2026-12-02 09:00:00'),
+					],
+				],
+				updated,
+			);
+			const out = await trigger.poll.call(ctx);
+			expect(out?.[0].map((item) => item.json.id)).toEqual([9, 3]);
+			expect(state).toEqual({ updatedContactAt: '2026-12-02 10:05:00', updatedContactIds: [3] });
+		});
+
+		it('keeps the IDs already emitted when the newest time has not moved', async () => {
+			const state: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] };
+			const { ctx } = poller('trigger', state, [[c(9, '2026-12-02 10:00:00'), c(7, '2026-12-02 10:00:00')]], updated);
+			await trigger.poll.call(ctx);
+			expect(state.updatedContactIds).toEqual([7, 9]);
+		});
+
+		it('leaves out contacts that were just added unless asked to include them', async () => {
+			const state: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [] };
+			const fresh = c(11, '2026-12-02 10:01:00', '2026-12-02 10:01:00');
+			const { ctx } = poller('trigger', state, [[fresh]], updated);
+			expect(await trigger.poll.call(ctx)).toBeNull();
+			expect(state.updatedContactAt).toBe('2026-12-02 10:01:00');
+
+			const again: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [] };
+			const withNew = poller('trigger', again, [[fresh]], { ...updated, includeNew: true });
+			expect((await trigger.poll.call(withNew.ctx))?.[0]).toHaveLength(1);
+		});
 	});
 });
