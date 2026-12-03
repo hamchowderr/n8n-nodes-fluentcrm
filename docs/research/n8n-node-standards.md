@@ -321,7 +321,7 @@ paths: ["credentials/**", "nodes/**", "test/**", ".github/**"]
 - Auth is injected only by the credential (`authenticate`) — never build auth headers in node code, never `httpRequest` in a function that calls `getCredentials()`.
 - Node code must not read env vars or the filesystem (`process`, `fs`, `__dirname` are banned) — everything comes from parameters/credentials.
 - No secrets in code, tests, fixtures, README, or commits. Fixtures use obviously fake values (`test-key-000`).
-- Live testing: keys live in Infisical at `/<project>` in otaku-internal; run scripts with `infisical run --path=/<project> --silent -- <cmd>` and paste credentials only into the local n8n credential UI. Use sandbox/capped keys. Never print secret values.
+- Live testing: keys live in Infisical at `/<project>` in the team's Infisical project; run scripts with `infisical run --path=/<project> --silent -- <cmd>` and paste credentials only into the local n8n credential UI. Use sandbox/capped keys. Never print secret values.
 - npm publishing auth = npm Trusted Publishing (OIDC) on the package; `NPM_TOKEN` repo secret only as fallback/bootstrap.
 ```
 
