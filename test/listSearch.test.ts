@@ -93,3 +93,13 @@ describe('loadOptions', () => {
 		]);
 	});
 });
+
+describe('company choices', () => {
+	it('reads categories from ajax-options', async () => {
+		const { ctx, request } = loader([{ options: [{ id: 'Banking', title: 'Banking' }] }]);
+		expect(await loadOptions.getCompanyCategories.call(ctx)).toEqual([
+			{ name: 'Banking', value: 'Banking' },
+		]);
+		expect(qsOf(request.mock.calls[0])).toEqual({ option_key: 'company_industries' });
+	});
+});

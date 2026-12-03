@@ -6,11 +6,13 @@ import type {
 } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 import {
+	bulkUpdateBody,
+	updatedCount,
 	companyIdsBody,
 	contactsChanged,
 	setPropertyCompanies,
 } from '../nodes/Fluentcrm/resources/company';
-import { findByLocator, operationRouting } from '../nodes/Fluentcrm/shared/routing';
+import { findByLocator, idListBody, operationRouting } from '../nodes/Fluentcrm/shared/routing';
 
 const node: INode = {
 	id: 'node-1',
@@ -109,5 +111,32 @@ describe('setPropertyCompanies', () => {
 			body: { property: 'type', value: 'Partner' },
 		});
 		expect(out.body).toEqual({ property: 'type', value: 'Partner', companies: [6] });
+	});
+});
+
+describe('Bulk Update', () => {
+	it('sends the category action with the new value', async () => {
+		const { ctx } = context({ companyIds: '3, 8', bulkProperty: 'category', newCategory: 'Banking' });
+		const withIds = await idListBody('companyIds', 'Company IDs', 'company_ids').call(ctx, {
+			url: '/companies/do-bulk-action',
+		});
+		const out = await bulkUpdateBody.call(ctx, withIds);
+		expect(out.body).toEqual({
+			company_ids: [3, 8],
+			action_name: 'change_company_category',
+			new_status: 'Banking',
+		});
+	});
+
+	it('sends the type action and counts the companies', async () => {
+		const { ctx } = context({ companyIds: '3', bulkProperty: 'type', newType: 'Vendor' });
+		const out = await bulkUpdateBody.call(ctx, { url: '/companies/do-bulk-action' });
+		expect(out.body).toEqual({ action_name: 'change_company_type', new_status: 'Vendor' });
+		const counted = await updatedCount.call(ctx, [], {
+			statusCode: 200,
+			headers: {},
+			body: {},
+		});
+		expect(counted[0].json).toEqual({ updated: true, count: 1 });
 	});
 });

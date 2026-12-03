@@ -86,6 +86,33 @@ export const setPropertyCompanies: PreSendAction = async function (
 	};
 };
 
+/** preSend for Bulk Update: FluentCRM's category or type bulk action; the new value goes in `new_status`. */
+export const bulkUpdateBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const property = this.getNodeParameter('bulkProperty', 'category') as string;
+	const value =
+		property === 'type'
+			? (this.getNodeParameter('newType', '') as string)
+			: (this.getNodeParameter('newCategory', '') as string);
+	return {
+		...requestOptions,
+		body: {
+			...((requestOptions.body as IDataObject) ?? {}),
+			action_name: property === 'type' ? 'change_company_type' : 'change_company_category',
+			new_status: value,
+		},
+	};
+};
+
+/** postReceive for Bulk Update: `{ updated: true, count }`. */
+export const updatedCount: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+): Promise<INodeExecutionData[]> {
+	return [{ json: { updated: true, count: idList.call(this, 'companyIds', 'Company IDs').length } }];
+};
+
 export const companyOperations: INodeProperties = {
 	displayName: 'Operation',
 	name: 'operation',
@@ -120,6 +147,19 @@ export const companyOperations: INodeProperties = {
 					idListBody('companyIds', 'Company IDs', 'company_ids'),
 				],
 				postReceive: [deletedCount('companyIds')],
+			}),
+		},
+		{
+			name: 'Bulk Update',
+			value: 'bulkUpdate',
+			action: 'Bulk update companies',
+			description: 'Change the category or type of several companies by ID',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/companies/do-bulk-action',
+				module: companiesModule,
+				preSend: [idListBody('companyIds', 'Company IDs', 'company_ids'), bulkUpdateBody],
+				postReceive: [updatedCount],
 			}),
 		},
 		{
@@ -346,8 +386,42 @@ export const companyFieldsDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'e.g. 3, 8',
-		description: 'IDs of the companies to delete, separated by commas',
-		displayOptions: { show: show(['bulkDelete']) },
+		description: 'IDs of the companies, separated by commas',
+		displayOptions: { show: show(['bulkDelete', 'bulkUpdate']) },
+	},
+	{
+		displayName: 'Property',
+		name: 'bulkProperty',
+		type: 'options',
+		options: [
+			{ name: 'Category', value: 'category' },
+			{ name: 'Type', value: 'type' },
+		],
+		default: 'category',
+		description: 'What to change on every company',
+		displayOptions: { show: show(['bulkUpdate']) },
+	},
+	{
+		displayName: 'Category Name or ID',
+		name: 'newCategory',
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getCompanyCategories' },
+		required: true,
+		default: '',
+		description:
+			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: { ...show(['bulkUpdate']), bulkProperty: ['category'] } },
+	},
+	{
+		displayName: 'Type Name or ID',
+		name: 'newType',
+		type: 'options',
+		typeOptions: { loadOptionsMethod: 'getCompanyTypes' },
+		required: true,
+		default: '',
+		description:
+			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: { ...show(['bulkUpdate']), bulkProperty: ['type'] } },
 	},
 	{
 		displayName: 'Search',
