@@ -11,6 +11,7 @@ import {
 	getPath,
 	recordsAt,
 } from '../shared/transport';
+import { pathSegment } from '../shared/connection';
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -49,12 +50,40 @@ function contactLabel(record: IDataObject): string {
 	return name ? `${name} (${String(record.email)})` : String(record.email);
 }
 
+/** Emails of the sequence chosen in 'Email Sequence'; FluentCRM doesn't page them. */
+async function searchSequenceEmails(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const sequenceId = this.getCurrentNodeParameter('sequenceId', { extractValue: true });
+	if (sequenceId === undefined || sequenceId === null || String(sequenceId).trim() === '') {
+		return { results: [] };
+	}
+	const response = await fluentApiRequest.call(
+		this,
+		'GET',
+		`/sequences/${pathSegment(sequenceId)}`,
+		{ with: ['sequence_emails'] },
+		undefined,
+		{ pro: true },
+	);
+	const needle = (filter ?? '').toLowerCase();
+	const results = recordsAt(response, 'sequence_emails')
+		.map((record) => ({
+			name: String(record.email_subject || record.title || `Email ${String(record.id)}`),
+			value: String(record.id),
+		}))
+		.filter((item) => item.name.toLowerCase().includes(needle));
+	return { results };
+}
+
 export const listSearch = {
 	searchContacts: makeSearch('/subscribers', 'subscribers.data', contactLabel),
 	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
 	searchLists: makeSearch('/lists', 'lists', (r) => String(r.title), { exclude_counts: 1 }),
 	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name)),
 	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, true),
+	searchSequenceEmails,
 };
 
 async function allOptions(
@@ -71,7 +100,28 @@ async function allOptions(
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Choices FluentCRM's own filters offer (`/reports/ajax-options`), including any a site adds. */
+async function ajaxOptions(
+	this: ILoadOptionsFunctions,
+	optionKey: string,
+): Promise<INodePropertyOptions[]> {
+	const response = await fluentApiRequest.call(this, 'GET', '/reports/ajax-options', {
+		option_key: optionKey,
+	});
+	const options = getPath(response, 'options');
+	return (Array.isArray(options) ? (options as IDataObject[]) : []).map((option) => ({
+		name: String(option.title ?? option.id),
+		value: String(option.id),
+	}));
+}
+
 export const loadOptions = {
+	async getCompanyCategories(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_industries');
+	},
+	async getCompanyTypes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_types');
+	},
 	async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/tags', 'tags.data');
 	},

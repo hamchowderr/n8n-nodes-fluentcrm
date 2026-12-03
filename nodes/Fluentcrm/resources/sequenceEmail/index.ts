@@ -1,0 +1,348 @@
+import type {
+	IDataObject,
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	INodeExecutionData,
+	INodeProperties,
+	PostReceiveAction,
+	PreSendAction,
+} from 'n8n-workflow';
+import { sequenceEmailLocator, sequenceLocator } from '../../shared/descriptions';
+import {
+	operationRouting,
+	resolveIdParameter,
+	resolvePath,
+	simplifyField,
+} from '../../shared/routing';
+import { fluentApiRequest, getPath } from '../../shared/transport';
+
+const show = (operation: string[]) => ({ resource: ['sequenceEmail'], operation });
+const BASE = '/sequences/{sequenceId}/email';
+const ITEM = `${BASE}/{sequenceEmailId}`;
+
+export const SEQUENCE_EMAIL_SIMPLE_FIELDS = [
+	'id',
+	'parent_id',
+	'title',
+	'email_subject',
+	'email_pre_header',
+	'status',
+	'delay',
+	'settings',
+	'created_at',
+	'updated_at',
+];
+
+/**
+ * Delay units, as FluentCRM's sequence email editor sends them. The editor
+ * really sends `Months` with a capital M (3.3.5 admin bundle, EditEmail.js).
+ */
+export const delayUnitOptions = [
+	{ name: 'Days', value: 'days' },
+	{ name: 'Hours', value: 'hours' },
+	{ name: 'Minutes', value: 'minutes' },
+	{ name: 'Months', value: 'Months' },
+	{ name: 'Weeks', value: 'weeks' },
+];
+
+function itemIndexOf(context: IExecuteSingleFunctions): number {
+	try {
+		return context.getItemIndex();
+	} catch {
+		return 0;
+	}
+}
+
+/** Puts the user's fields onto an email record, the shape FluentCRM's editor saves. */
+export function applyEmailFields(email: IDataObject, fields: IDataObject): IDataObject {
+	const next: IDataObject = { ...email };
+	if (fields.subject !== undefined && fields.subject !== '') {
+		next.email_subject = fields.subject;
+		next.title = fields.subject;
+	}
+	if (fields.body !== undefined && fields.body !== '') next.email_body = fields.body;
+	if (fields.preheader !== undefined) next.email_pre_header = fields.preheader;
+	if (fields.delay !== undefined || fields.delayUnit !== undefined) {
+		const settings = { ...((next.settings as IDataObject) ?? {}) };
+		const timings = { ...((settings.timings as IDataObject) ?? {}) };
+		if (fields.delay !== undefined) timings.delay = String(fields.delay);
+		if (fields.delayUnit !== undefined) timings.delay_unit = fields.delayUnit;
+		settings.timings = timings;
+		next.settings = settings;
+	}
+	if (!next.design_template) next.design_template = 'simple';
+	return next;
+}
+
+async function currentEmail(this: IExecuteSingleFunctions, template: string): Promise<IDataObject> {
+	const { url } = await resolvePath.call(this, template);
+	const response = await fluentApiRequest.call(this, 'GET', url, {}, undefined, {
+		pro: true,
+		itemIndex: itemIndexOf(this),
+	});
+	const email = getPath(response, 'email');
+	return email && typeof email === 'object' ? (email as IDataObject) : {};
+}
+
+/**
+ * preSend for Create: starts from FluentCRM's blank email (`email/0`), so the
+ * new email gets the same default settings as one made in the editor.
+ */
+export const createEmailBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const blank = await currentEmail.call(this, `${BASE}/0`);
+	const additional = this.getNodeParameter('additionalFields', {}) as IDataObject;
+	const email = applyEmailFields(blank, {
+		...additional,
+		subject: this.getNodeParameter('subject', '') as string,
+		body: this.getNodeParameter('body', '') as string,
+	});
+	delete email.id;
+	return { ...requestOptions, body: { email } };
+};
+
+/**
+ * preSend for Update: FluentCRM saves the whole email, so the current email is
+ * read first and only the fields the user set are changed.
+ */
+export const updateEmailBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const current = await currentEmail.call(this, ITEM);
+	const fields = this.getNodeParameter('updateFields', {}) as IDataObject;
+	return { ...requestOptions, body: { email: applyEmailFields(current, fields) } };
+};
+
+/** preSend for Duplicate: the email to copy goes in the body as `email_id`. */
+export const duplicateEmailBody: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const id = await resolveIdParameter.call(this, 'sequenceEmailId');
+	return { ...requestOptions, body: { email_id: Number(id) } };
+};
+
+/** preSend for Get Many: asks the sequence for its emails (`with[]=sequence_emails`). */
+export const withSequenceEmails: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	return {
+		...requestOptions,
+		qs: { ...((requestOptions.qs as IDataObject) ?? {}), with: ['sequence_emails'] },
+	};
+};
+
+/** postReceive for Get Many: the list isn't paged, so 'Limit' is applied here. */
+export const limitEmails: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	if (this.getNodeParameter('returnAll', false) as boolean) return items;
+	return items.slice(0, Number(this.getNodeParameter('limit', 50)));
+};
+
+export const sequenceEmailOperations: INodeProperties = {
+	displayName: 'Operation',
+	name: 'operation',
+	type: 'options',
+	noDataExpression: true,
+	displayOptions: { show: { resource: ['sequenceEmail'] } },
+	options: [
+		{
+			name: 'Create',
+			value: 'create',
+			action: 'Create sequence email',
+			description: 'Requires FluentCRM Pro. Add an email to the end of an email sequence.',
+			routing: operationRouting({
+				method: 'POST',
+				path: BASE,
+				pro: true,
+				rootProperty: 'email',
+				preSend: [createEmailBody],
+			}),
+		},
+		{
+			name: 'Delete',
+			value: 'delete',
+			action: 'Delete sequence email',
+			description: 'Requires FluentCRM Pro. Permanently remove an email from an email sequence.',
+			routing: operationRouting({ method: 'DELETE', path: ITEM, pro: true, deleted: true }),
+		},
+		{
+			name: 'Duplicate',
+			value: 'duplicate',
+			action: 'Duplicate sequence email',
+			description: 'Requires FluentCRM Pro. Copy an email within its email sequence.',
+			routing: operationRouting({
+				method: 'POST',
+				path: `${BASE}/duplicate`,
+				pro: true,
+				rootProperty: 'email',
+				preSend: [duplicateEmailBody],
+			}),
+		},
+		{
+			name: 'Get',
+			value: 'get',
+			action: 'Get sequence email',
+			description: 'Requires FluentCRM Pro. Retrieve one email of an email sequence.',
+			routing: operationRouting({
+				method: 'GET',
+				path: ITEM,
+				pro: true,
+				rootProperty: 'email',
+				simplifyFields: SEQUENCE_EMAIL_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Get Many',
+			value: 'getAll',
+			action: 'Get many sequence emails',
+			description: 'Requires FluentCRM Pro. List the emails of an email sequence, in sending order.',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/sequences/{sequenceId}',
+				pro: true,
+				rootProperty: 'sequence_emails',
+				simplifyFields: SEQUENCE_EMAIL_SIMPLE_FIELDS,
+				preSend: [withSequenceEmails],
+				postReceive: [limitEmails],
+			}),
+		},
+		{
+			name: 'Update',
+			value: 'update',
+			action: 'Update sequence email',
+			description: "Requires FluentCRM Pro. Change an email's subject, body or wait time.",
+			routing: operationRouting({
+				method: 'PUT',
+				path: ITEM,
+				pro: true,
+				rootProperty: 'email',
+				preSend: [updateEmailBody],
+			}),
+		},
+	],
+	default: 'get',
+};
+
+const emailFieldOptions = (forUpdate: boolean): INodeProperties[] => [
+	...(forUpdate
+		? [
+				{
+					displayName: 'Body',
+					name: 'body',
+					type: 'string' as const,
+					typeOptions: { rows: 6 },
+					default: '',
+					placeholder: 'e.g. <p>Welcome aboard!</p>',
+					description: 'The email content, in HTML',
+				},
+			]
+		: []),
+	{
+		displayName: 'Delay',
+		name: 'delay',
+		type: 'number',
+		typeOptions: { minValue: 0 },
+		default: 0,
+		description: "How long after the contact starts the sequence this email is sent, in 'Delay Unit'",
+	},
+	{
+		displayName: 'Delay Unit',
+		name: 'delayUnit',
+		type: 'options',
+		options: delayUnitOptions,
+		default: 'days',
+	},
+	{
+		displayName: 'Preheader',
+		name: 'preheader',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. A quick hello from the team',
+		description: 'The preview text shown after the subject in most inboxes',
+	},
+	...(forUpdate
+		? [
+				{
+					displayName: 'Subject',
+					name: 'subject',
+					type: 'string' as const,
+					default: '',
+					placeholder: 'e.g. Welcome to the club',
+				},
+			]
+		: []),
+];
+
+export const sequenceEmailFields: INodeProperties[] = [
+	{
+		...sequenceLocator,
+		displayOptions: { show: show(['create', 'delete', 'duplicate', 'get', 'getAll', 'update']) },
+	},
+	{
+		...sequenceEmailLocator,
+		displayOptions: { show: show(['delete', 'duplicate', 'get', 'update']) },
+	},
+	{
+		displayName: 'Subject',
+		name: 'subject',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. Welcome to the club',
+		displayOptions: { show: show(['create']) },
+	},
+	{
+		displayName: 'Body',
+		name: 'body',
+		type: 'string',
+		required: true,
+		typeOptions: { rows: 6 },
+		default: '',
+		placeholder: 'e.g. <p>Welcome aboard!</p>',
+		description: 'The email content, in HTML',
+		displayOptions: { show: show(['create']) },
+	},
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: show(['create']) },
+		options: emailFieldOptions(false),
+	},
+	{
+		displayName: 'Update Fields',
+		name: 'updateFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: show(['update']) },
+		options: emailFieldOptions(true),
+	},
+	{
+		displayName: 'Return All',
+		name: 'returnAll',
+		type: 'boolean',
+		displayOptions: { show: show(['getAll']) },
+		default: false,
+		description: 'Whether to return all results or only up to a given limit',
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		displayOptions: { show: { ...show(['getAll']), returnAll: [false] } },
+		typeOptions: { minValue: 1 },
+		default: 50,
+		description: 'Max number of results to return',
+	},
+	simplifyField(show(['get', 'getAll'])),
+];
