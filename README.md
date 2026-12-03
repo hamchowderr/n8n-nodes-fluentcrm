@@ -28,9 +28,10 @@ Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes
 | Contact Note | Create, Bulk Delete, Delete, Get Many, Update |
 | Tag | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
 | List | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update |
-| Company | Create, Bulk Delete, Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts, Set Property |
+| Company | Create, Bulk Delete, Bulk Update (category or type), Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts, Set Property |
 | Company Note | Create, Bulk Delete, Delete, Get Many, Update |
 | Email Sequence (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update, Add Contacts, Remove Contacts, Get Contacts |
+| Sequence Email (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update (subject, body, preheader, wait time) |
 
 Creating a contact sends no double opt-in email unless you turn on **Send Double Opt-In Email**.
 
@@ -85,7 +86,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Add Tags**, **Remove Tags**, **Add to Lists** and **Remove From Lists** change only the tags or lists you pick; the contact's others stay as they are.
 - **Get** for a contact or company has an **If No Contact Found** / **If No Company Found** option: stop with a message (the default) or output nothing and carry on.
 - **Get Many** for contacts can be filtered by company.
-- **Delete Many**, **Bulk Delete**, **Add Contacts** and **Remove Contacts** take IDs separated by commas, e.g. `12, 15, 40`, and return how many records they acted on.
+- **Delete Many**, **Bulk Delete**, **Bulk Update**, **Add Contacts** and **Remove Contacts** take IDs separated by commas, e.g. `12, 15, 40`, and return how many records they acted on.
 - **Send Email** sends a one-off email to one contact. FluentCRM only sends it to contacts whose status is Subscribed or Transactional.
 - **Track Event** needs event tracking turned on in FluentCRM > Settings > Experimental Features.
 - **Set Property** changes one field (status, contact type, photo, company or SMS status) on several contacts at once.

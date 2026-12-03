@@ -2,6 +2,6 @@
 
 ## Unreleased
 
-- FluentCRM node: Contact, Contact Note, Tag, List, Company, Company Note and Email Sequence (Pro) resources.
+- FluentCRM node: Contact, Contact Note, Tag, List, Company, Company Note, Email Sequence (Pro) and Sequence Email (Pro) resources. Company Bulk Update changes the category or type of several companies.
 - FluentCRM Trigger: polling for new and updated contacts.
 - FluentCRM API credential: application password, plain-permalink sites, method override, custom REST namespace.
