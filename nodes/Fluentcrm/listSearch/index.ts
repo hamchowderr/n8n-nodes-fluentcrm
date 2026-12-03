@@ -71,7 +71,28 @@ async function allOptions(
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Choices FluentCRM's own filters offer (`/reports/ajax-options`), including any a site adds. */
+async function ajaxOptions(
+	this: ILoadOptionsFunctions,
+	optionKey: string,
+): Promise<INodePropertyOptions[]> {
+	const response = await fluentApiRequest.call(this, 'GET', '/reports/ajax-options', {
+		option_key: optionKey,
+	});
+	const options = getPath(response, 'options');
+	return (Array.isArray(options) ? (options as IDataObject[]) : []).map((option) => ({
+		name: String(option.title ?? option.id),
+		value: String(option.id),
+	}));
+}
+
 export const loadOptions = {
+	async getCompanyCategories(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_industries');
+	},
+	async getCompanyTypes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_types');
+	},
 	async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/tags', 'tags.data');
 	},
