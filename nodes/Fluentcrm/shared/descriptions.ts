@@ -5,7 +5,7 @@ import type { INodeProperties } from 'n8n-workflow';
  * contacts, an email mode. The modes are written inline so the linter sees
  * them as locator modes.
  */
-function locator(
+export function locator(
 	displayName: string,
 	name: string,
 	searchListMethod: string,
@@ -107,3 +107,9 @@ export const COMPANY_SIMPLE_FIELDS = [
 	'contacts_count',
 	'created_at',
 ];
+
+export const sequenceEmailLocator = locator(
+	'Sequence Email',
+	'sequenceEmailId',
+	'searchSequenceEmails',
+);

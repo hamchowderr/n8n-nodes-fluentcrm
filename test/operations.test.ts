@@ -44,7 +44,7 @@ describe('operation copy follows the n8n UX guidelines', () => {
 	});
 
 	it('marks every Pro operation in its description', () => {
-		for (const row of rows.filter((r) => r.resource === 'sequence')) {
+		for (const row of rows.filter((r) => r.resource === 'sequence' || r.resource === 'sequenceEmail')) {
 			expect(row.option.description).toMatch(/^Requires FluentCRM Pro\./);
 		}
 	});

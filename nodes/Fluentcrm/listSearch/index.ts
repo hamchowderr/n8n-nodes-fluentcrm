@@ -11,6 +11,7 @@ import {
 	getPath,
 	recordsAt,
 } from '../shared/transport';
+import { pathSegment } from '../shared/connection';
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -49,12 +50,40 @@ function contactLabel(record: IDataObject): string {
 	return name ? `${name} (${String(record.email)})` : String(record.email);
 }
 
+/** Emails of the sequence chosen in 'Email Sequence'; FluentCRM doesn't page them. */
+async function searchSequenceEmails(
+	this: ILoadOptionsFunctions,
+	filter?: string,
+): Promise<INodeListSearchResult> {
+	const sequenceId = this.getCurrentNodeParameter('sequenceId', { extractValue: true });
+	if (sequenceId === undefined || sequenceId === null || String(sequenceId).trim() === '') {
+		return { results: [] };
+	}
+	const response = await fluentApiRequest.call(
+		this,
+		'GET',
+		`/sequences/${pathSegment(sequenceId)}`,
+		{ with: ['sequence_emails'] },
+		undefined,
+		{ pro: true },
+	);
+	const needle = (filter ?? '').toLowerCase();
+	const results = recordsAt(response, 'sequence_emails')
+		.map((record) => ({
+			name: String(record.email_subject || record.title || `Email ${String(record.id)}`),
+			value: String(record.id),
+		}))
+		.filter((item) => item.name.toLowerCase().includes(needle));
+	return { results };
+}
+
 export const listSearch = {
 	searchContacts: makeSearch('/subscribers', 'subscribers.data', contactLabel),
 	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
 	searchLists: makeSearch('/lists', 'lists', (r) => String(r.title), { exclude_counts: 1 }),
 	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name)),
 	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, true),
+	searchSequenceEmails,
 };
 
 async function allOptions(
