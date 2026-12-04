@@ -76,7 +76,7 @@ Form Trigger ──▶ FluentCRM · Contact · Create or Update ──▶ Fluent
 ## 🎯 Why this node?
 
 - **🧩 Built for n8n, not wrapped.** Searchable dropdowns for contacts, tags, lists, companies, sequences and custom fields. Pick by list, by ID or by email.
-- **✂️ Simplified output by default.** Get, Get Many, Create and Update return the fields you actually use; turn off **Simplify** for the full record.
+- **✂️ Simplified output by default.** Get, Get Many, Create and Update return the fields you actually use; set **Output** to Raw for the full record, or Selected Fields to choose.
 - **🛡️ Safe updates.** Update changes only the fields you set. Where FluentCRM requires a field on every update (titles, names, descriptions), the node reads the current value first, so nothing is wiped by accident.
 - **🔁 Polling trigger that works on the free plugin.** No Pro licence and no webhook setup needed. The first check only records where to start, so old records don't flood the workflow.
 - **🔐 WordPress application passwords.** No extra plugin, no API key add-on. Works with plain permalinks and with hosts that block PUT and DELETE.
@@ -93,7 +93,7 @@ Form Trigger ──▶ FluentCRM · Contact · Create or Update ──▶ Fluent
                       ▼
       ┌──────────────────────────────────┐
       │    FluentCRM node / Trigger      │   resource + operation,
-      │  (declarative, n8n node-cli)     │   dropdowns, simplify
+      │  (declarative, n8n node-cli)     │   dropdowns, output
       └────────────────┬─────────────────┘
                        │ Basic auth: WordPress user + application password
                        ▼
@@ -228,7 +228,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what each release adds.
 - **My site uses plain permalinks. Will it work?** Yes. Set **URL Style** to **Plain Permalinks** in the credential.
 - **My host blocks PUT and DELETE.** Turn on **Send PUT, PATCH and DELETE as POST** in the credential.
 - **Can I use it on n8n Cloud?** Once the node is verified by n8n. Until then, install it on a self-hosted n8n.
-- **Can an AI agent use it?** Yes. Add the FluentCRM node as a tool on an n8n AI Agent. Leave **Simplify** on so the agent gets the 10 or fewer fields it needs instead of the whole record.
+- **Can an AI agent use it?** Yes. Add the FluentCRM node as a tool on an n8n AI Agent. Leave **Output** on Simplified, or pick Selected Fields, so the agent gets only the fields it needs instead of the whole record.
 - **Where does my data go?** Straight from your n8n to your WordPress site. The node calls no other service.
 
 ---

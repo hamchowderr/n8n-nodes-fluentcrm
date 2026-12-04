@@ -12,9 +12,10 @@ import {
 	operationRouting,
 	resolveIdParameter,
 	resolvePath,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
+import { CAMPAIGN_FIELDS } from '../campaign';
 
 const show = (operation: string[]) => ({ resource: ['sequenceEmail'], operation });
 const BASE = '/sequences/{sequenceId}/email';
@@ -348,5 +349,5 @@ export const sequenceEmailFields: INodeProperties[] = [
 		default: 50,
 		description: 'Max number of results to return',
 	},
-	simplifyField(show(['get', 'getAll'])),
+	...outputFields(show(['get', 'getAll']), CAMPAIGN_FIELDS),
 ];

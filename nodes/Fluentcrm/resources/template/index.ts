@@ -12,7 +12,7 @@ import {
 	idListBody,
 	operationRouting,
 	resolveIdParameter,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
@@ -29,6 +29,29 @@ export const TEMPLATE_SIMPLE_FIELDS = [
 	'design_template',
 	'post_date',
 	'post_modified',
+];
+
+/** Every template list field (WordPress post columns). */
+export const TEMPLATE_FIELDS = [
+	'ID',
+	'post_author',
+	'post_date',
+	'post_date_gmt',
+	'post_content',
+	'post_title',
+	'post_excerpt',
+	'post_status',
+	'comment_status',
+	'ping_status',
+	'post_name',
+	'post_modified',
+	'post_modified_gmt',
+	'post_parent',
+	'guid',
+	'menu_order',
+	'post_type',
+	'comment_count',
+	'design_template',
 ];
 
 export const designOptions = [
@@ -386,5 +409,5 @@ export const templateFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(show(['getAll'])),
+	...outputFields(show(['getAll']), TEMPLATE_FIELDS),
 ];

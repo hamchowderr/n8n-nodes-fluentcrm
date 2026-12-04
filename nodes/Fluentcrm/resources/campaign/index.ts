@@ -15,7 +15,7 @@ import {
 	operationRouting,
 	resolveIdParameter,
 	simplify,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
@@ -40,6 +40,35 @@ export const CAMPAIGN_SIMPLE_FIELDS = [
 	'updated_at',
 ];
 
+/** Every campaign field (email sequences and their emails share it). */
+export const CAMPAIGN_FIELDS = [
+	'id',
+	'parent_id',
+	'type',
+	'title',
+	'available_urls',
+	'slug',
+	'status',
+	'template_id',
+	'email_subject',
+	'email_pre_header',
+	'email_body',
+	'recipients_count',
+	'delay',
+	'utm_status',
+	'utm_source',
+	'utm_medium',
+	'utm_campaign',
+	'utm_term',
+	'utm_content',
+	'design_template',
+	'scheduled_at',
+	'settings',
+	'created_by',
+	'created_at',
+	'updated_at',
+];
+
 /** Fields kept by 'Simplify' on Get Emails (one row per recipient). */
 export const CAMPAIGN_EMAIL_SIMPLE_FIELDS = [
 	'id',
@@ -51,6 +80,28 @@ export const CAMPAIGN_EMAIL_SIMPLE_FIELDS = [
 	'is_open',
 	'click_counter',
 	'scheduled_at',
+	'updated_at',
+];
+
+/** Every field of a campaign email row. */
+export const CAMPAIGN_EMAIL_FIELDS = [
+	'id',
+	'campaign_id',
+	'email_type',
+	'subscriber_id',
+	'email_subject_id',
+	'email_address',
+	'email_subject',
+	'email_body',
+	'email_headers',
+	'is_open',
+	'is_parsed',
+	'click_counter',
+	'status',
+	'note',
+	'scheduled_at',
+	'email_hash',
+	'created_at',
 	'updated_at',
 ];
 
@@ -393,7 +444,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns',
 				preSend: [createAndSendPreSend],
-				postReceive: [scheduledCampaign, simplify(['message', ...CAMPAIGN_SIMPLE_FIELDS])],
+				postReceive: [scheduledCampaign, simplify(CAMPAIGN_SIMPLE_FIELDS, ['message'])],
 			}),
 		},
 		{
@@ -518,7 +569,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/{campaignId}/schedule',
 				preSend: [schedulePreSend],
-				postReceive: [scheduledCampaign, simplify(['message', ...CAMPAIGN_SIMPLE_FIELDS])],
+				postReceive: [scheduledCampaign, simplify(CAMPAIGN_SIMPLE_FIELDS, ['message'])],
 			}),
 		},
 		{
@@ -874,18 +925,19 @@ export const campaignFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(
+	...outputFields(
 		show([
 			'create',
 			'createAndSend',
 			'duplicate',
 			'get',
 			'getAll',
-			'getEmails',
 			'pause',
 			'resume',
 			'schedule',
 			'update',
 		]),
+		CAMPAIGN_FIELDS,
 	),
+	...outputFields(show(['getEmails']), CAMPAIGN_EMAIL_FIELDS),
 ];

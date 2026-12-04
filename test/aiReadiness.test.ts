@@ -25,7 +25,7 @@ const operations = operationProps.flatMap((property) =>
 
 const words = (text: string) => text.toLowerCase().replace(/[^a-z]/g, '');
 
-/** Operations whose records have more than 10 fields, so they offer 'Simplify'. */
+/** Operations whose records have more than 10 fields, so they offer 'Output'. */
 const SIMPLIFIED: Record<string, string[]> = {
 	automation: [
 		'changeTrigger',
@@ -158,51 +158,70 @@ describe('AI tool readiness', () => {
 
 	it.each(
 		Object.entries(SIMPLIFIED).flatMap(([resource, ops]) => ops.map((op) => [resource, op])),
-	)('%s.%s offers Simplify', (resource, operation) => {
-		expect(shown('simplify', resource, operation)).toBeDefined();
+	)('%s.%s offers Output with Selected Fields', (resource, operation) => {
+		const output = shown('output', resource, operation);
+		expect(output?.default).toBe('simplified');
+		expect((output?.options as INodePropertyOptions[]).map((option) => option.value)).toEqual([
+			'simplified',
+			'raw',
+			'selected',
+		]);
+		const fields = shown('fields', resource, operation);
+		expect(fields?.displayOptions?.show?.output).toEqual(['selected']);
+		expect((fields?.options as INodePropertyOptions[]).length).toBeGreaterThan(10);
 	});
 
-	it('Simplify keeps the action of Create or Update', async () => {
+	it('Simplified keeps the action of Create or Update', async () => {
 		const items = await runPostReceive(
 			'contact',
 			'upsert',
 			{ created: [wideRecord()], updated: [], invalids: [] },
-			{ simplify: true, email: 'nathan@example.com' },
+			{ output: 'simplified', email: 'nathan@example.com' },
 		);
 		expect(items[0].json.action).toBe('created');
 		expect(items[0].json.email).toBe('nathan@example.com');
 		expect(Object.keys(items[0].json).length).toBeLessThanOrEqual(11);
 	});
 
-	it('Simplify keeps the message of Schedule', async () => {
+	it('Simplified keeps the message of Schedule', async () => {
 		const items = await runPostReceive(
 			'campaign',
 			'schedule',
 			{ campaign: wideRecord(), message: 'Scheduled' },
-			{ simplify: true },
+			{ output: 'simplified' },
 		);
 		expect(items[0].json).toMatchObject({ id: 7, message: 'Scheduled' });
 		expect(Object.keys(items[0].json).length).toBeLessThanOrEqual(11);
 	});
 
-	it('Simplify on Search trims each contact', async () => {
+	it('Simplified trims each contact found by Search', async () => {
 		const items = await runPostReceive(
 			'contact',
 			'search',
 			{ contacts: [wideRecord(), wideRecord({ id: 8 })] },
-			{ simplify: true },
+			{ output: 'simplified' },
 		);
 		expect(items).toHaveLength(2);
 		for (const item of items) expect(Object.keys(item.json).length).toBeLessThanOrEqual(10);
 	});
 
-	it('Simplify off returns the raw record', async () => {
+	it('Raw returns the whole record', async () => {
 		const items = await runPostReceive(
 			'contact',
 			'search',
 			{ contacts: [wideRecord()] },
-			{ simplify: false },
+			{ output: 'raw' },
 		);
 		expect(items[0].json).toHaveProperty('noise_0');
+	});
+
+	it('Selected Fields keeps the ID, the chosen fields and the action', async () => {
+		const items = await runPostReceive(
+			'contact',
+			'upsert',
+			{ created: [wideRecord()], updated: [], invalids: [] },
+			{ output: 'selected', fields: ['noise_3'], email: 'nathan@example.com' },
+		);
+		expect(items[0].json).toEqual({ id: 7, action: 'created', noise_3: 3 });
 	});
 });

@@ -4,7 +4,7 @@ import {
 	getManyFields,
 	idListBody,
 	operationRouting,
-	simplifyField,
+	outputFields,
 } from './routing';
 
 /** Fields kept by 'Simplify' on Get Many (company notes share the contact notes table). */
@@ -17,6 +17,22 @@ export const NOTE_SIMPLE_FIELDS = [
 	'created_by',
 	'created_at',
 	'updated_at',
+];
+
+/** Every note field. */
+export const NOTE_FIELDS = [
+	'id',
+	'subscriber_id',
+	'parent_id',
+	'created_by',
+	'status',
+	'type',
+	'is_private',
+	'title',
+	'description',
+	'created_at',
+	'updated_at',
+	'added_by',
 ];
 
 /**
@@ -225,7 +241,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				},
 			],
 		},
-		simplifyField(show(['getAll'])),
+		...outputFields(show(['getAll']), NOTE_FIELDS),
 	];
 
 	return { operations, fields };

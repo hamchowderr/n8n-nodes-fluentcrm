@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import {
+	CONTACT_FIELDS,
 	CONTACT_SIMPLE_FIELDS,
 	contactLocator,
 	contactStatusOptions,
@@ -9,7 +10,7 @@ import {
 	getManyFields,
 	operationRouting,
 	simplify,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 import { contactFields } from './fields';
 import {
@@ -118,7 +119,7 @@ export const contactOperations: INodeProperties = {
 				method: 'POST',
 				path: '/subscribers/bulk-add-update',
 				preSend: [addToBody({ force_update: true })],
-				postReceive: [upsertResult, simplify(['action', ...CONTACT_SIMPLE_FIELDS])],
+				postReceive: [upsertResult, simplify(CONTACT_SIMPLE_FIELDS, ['action'])],
 			}),
 		},
 		{
@@ -693,7 +694,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(
+	...outputFields(
 		show([
 			'create',
 			'get',
@@ -706,5 +707,6 @@ export const contactFieldsDescription: INodeProperties[] = [
 			'search',
 			'upsert',
 		]),
+		CONTACT_FIELDS,
 	),
 ];

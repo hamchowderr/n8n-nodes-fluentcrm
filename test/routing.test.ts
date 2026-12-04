@@ -178,15 +178,20 @@ describe('postReceive helpers', () => {
 		expect(plain.map((item) => item.json.id)).toEqual([1, 2]);
 	});
 
-	it('simplify keeps the listed fields only when on', async () => {
-		const on = context({ simplify: true }).ctx;
-		const off = context({ simplify: false }).ctx;
-		const input = items({ id: 1, email: 'a@example.com', noise: true });
-		expect((await simplify(['id', 'email']).call(on, input, ok({})))[0].json).toEqual({
+	it('simplify follows the Output option', async () => {
+		const input = items({ id: 1, email: 'a@example.com', noise: true, extra: 2 });
+		const simplified = context({ output: 'simplified' }).ctx;
+		expect((await simplify(['id', 'email']).call(simplified, input, ok({})))[0].json).toEqual({
 			id: 1,
 			email: 'a@example.com',
 		});
-		expect((await simplify(['id']).call(off, input, ok({})))[0].json).toHaveProperty('noise');
+		const raw = context({ output: 'raw' }).ctx;
+		expect((await simplify(['id']).call(raw, input, ok({})))[0].json).toHaveProperty('noise');
+		const selected = context({ output: 'selected', fields: ['extra'] }).ctx;
+		expect((await simplify(['email']).call(selected, input, ok({})))[0].json).toEqual({
+			id: 1,
+			extra: 2,
+		});
 	});
 
 	it('markDeleted returns deleted: true', async () => {

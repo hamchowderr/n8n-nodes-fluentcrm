@@ -15,7 +15,7 @@ import {
 	refetch,
 	resolveIdParameter,
 	simplify,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 
 type PreSendAction = (
@@ -38,6 +38,26 @@ export const AUTOMATION_SIMPLE_FIELDS = [
 	'updated_at',
 ];
 
+/** Every automation field. */
+export const AUTOMATION_FIELDS = [
+	'id',
+	'type',
+	'title',
+	'trigger_name',
+	'status',
+	'conditions',
+	'settings',
+	'created_by',
+	'created_at',
+	'updated_at',
+	'trigger',
+	'description',
+	'sticky_note',
+	'subscribers_count',
+	'in_progress_subscribers_count',
+	'labels',
+];
+
 /**
  * Fields kept by 'Simplify' on a contact's run through an automation. Get Contacts adds the
  * contact ('subscriber'), Get for Contact adds the automation ('funnel').
@@ -52,6 +72,29 @@ export const AUTOMATION_RUN_SIMPLE_FIELDS = [
 	'next_execution_time',
 	'created_at',
 	'updated_at',
+];
+
+/** Every field of a contact's run through an automation. */
+export const AUTOMATION_RUN_FIELDS = [
+	'id',
+	'funnel_id',
+	'starting_sequence_id',
+	'next_sequence',
+	'subscriber_id',
+	'last_sequence_id',
+	'next_sequence_id',
+	'last_sequence_status',
+	'status',
+	'type',
+	'last_executed_time',
+	'next_execution_time',
+	'notes',
+	'source_trigger_name',
+	'source_ref_id',
+	'created_at',
+	'updated_at',
+	'last_sequence',
+	'next_sequence_item',
 ];
 
 const byId = '/funnels/{automationId}';
@@ -617,18 +660,10 @@ export const automationFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(
-		show([
-			'changeTrigger',
-			'clone',
-			'create',
-			'get',
-			'getAll',
-			'getContactAutomations',
-			'getContacts',
-			'import',
-			'setStatus',
-			'updateTitle',
-		]),
+	...outputFields(
+		show(['changeTrigger', 'clone', 'create', 'get', 'getAll', 'import', 'setStatus', 'updateTitle']),
+		AUTOMATION_FIELDS,
 	),
+	...outputFields(show(['getContacts']), [...AUTOMATION_RUN_FIELDS, 'subscriber', 'metrics']),
+	...outputFields(show(['getContactAutomations']), [...AUTOMATION_RUN_FIELDS, 'funnel']),
 ];

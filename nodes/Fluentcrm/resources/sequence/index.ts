@@ -18,9 +18,10 @@ import {
 	keepCurrentValue,
 	operationRouting,
 	resolvePath,
-	simplifyField,
+	outputFields,
 } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
+import { CAMPAIGN_FIELDS } from '../campaign';
 
 const show = (operation: string[]) => ({ resource: ['sequence'], operation });
 const GET_PATH = '/sequences/{sequenceId}';
@@ -361,5 +362,5 @@ export const sequenceFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(show(['create', 'duplicate', 'get', 'getAll', 'update'])),
+	...outputFields(show(['create', 'duplicate', 'get', 'getAll', 'update']), CAMPAIGN_FIELDS),
 ];
