@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "n8n community node for FluentCRM (WordPress CRM and email marketing)",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "homepage": "https://github.com/hamchowderr/n8n-nodes-fluentcrm",
   "keywords": [
     "n8n-community-node-package",
