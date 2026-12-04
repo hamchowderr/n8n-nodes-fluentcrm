@@ -71,14 +71,32 @@ describe('syncSegments', () => {
 });
 
 describe('upsertResult', () => {
-	it('reports a created contact', async () => {
-		const { ctx } = context({ email: 'n@example.com' });
+	it('reports a created contact, read back in full', async () => {
+		const { ctx, request } = context({ email: 'n@example.com' }, [
+			{
+				statusCode: 200,
+				body: { subscriber: { id: 1, email: 'n@example.com', first_name: 'Nathan', tags: [] } },
+			},
+		]);
 		const out = await upsertResult.call(
 			ctx,
 			items({ created: [{ id: 1, email: 'n@example.com' }], updated: [], invalids: [] }),
 			ok({}),
 		);
-		expect(out[0].json).toMatchObject({ action: 'created', id: 1 });
+		expect(out[0].json).toMatchObject({ action: 'created', id: 1, first_name: 'Nathan' });
+		expect(request.mock.calls[0][1]).toMatchObject({ method: 'GET', url: '/subscribers/1' });
+	});
+
+	it('reports an updated contact', async () => {
+		const { ctx } = context({ email: 'n@example.com' }, [
+			{ statusCode: 200, body: { subscriber: { id: 2, email: 'n@example.com' } } },
+		]);
+		const out = await upsertResult.call(
+			ctx,
+			items({ created: [], updated: [{ id: 2, email: 'n@example.com' }], invalids: [] }),
+			ok({}),
+		);
+		expect(out[0].json).toMatchObject({ action: 'updated', id: 2 });
 	});
 
 	it('throws when the contact was rejected', async () => {

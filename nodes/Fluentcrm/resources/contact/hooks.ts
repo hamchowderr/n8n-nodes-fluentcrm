@@ -9,6 +9,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 import { deletedCount, idListBody, resolveIdParameter } from '../../shared/routing';
+import { fluentApiRequest } from '../../shared/transport';
 
 /** Delete Many: 'Contact IDs' goes out as `{ subscribers: [ids] }`. */
 export const deleteManyBody = idListBody('contactIds', 'Contact IDs', 'subscribers');
@@ -55,8 +56,14 @@ export const upsertResult: PostReceiveAction = async function (
 	const body = (items[0]?.json ?? {}) as IDataObject;
 	const created = Array.isArray(body.created) ? (body.created as IDataObject[]) : [];
 	const updated = Array.isArray(body.updated) ? (body.updated as IDataObject[]) : [];
-	if (created.length > 0) return [{ json: { action: 'created', ...created[0] } }];
-	if (updated.length > 0) return [{ json: { action: 'updated', ...updated[0] } }];
+	const saved = created[0] ?? updated[0];
+	if (saved) {
+		// The bulk endpoint answers with only id, email and status: read the whole contact back.
+		const action = created.length > 0 ? 'created' : 'updated';
+		const response = await fluentApiRequest.call(this, 'GET', `/subscribers/${String(saved.id)}`);
+		const subscriber = (response as IDataObject).subscriber as IDataObject | undefined;
+		return [{ json: { action, ...(subscriber ?? saved) } }];
+	}
 	const email = String(this.getNodeParameter('email', ''));
 	const invalids = Array.isArray(body.invalids) ? body.invalids : [];
 	if (invalids.length === 0) return [{ json: { action: 'unchanged', email } }];

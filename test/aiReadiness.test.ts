@@ -85,6 +85,14 @@ function context(parameters: IDataObject): IExecuteSingleFunctions {
 		getNodeParameter: ((name: string, fallback?: unknown) =>
 			name in parameters ? parameters[name] : fallback) as IExecuteSingleFunctions['getNodeParameter'],
 		getItemIndex: () => 0,
+		helpers: {
+			// Create or Update reads the saved contact back.
+			httpRequestWithAuthentication: async () => ({
+				statusCode: 200,
+				headers: {},
+				body: { subscriber: wideRecord() },
+			}),
+		} as unknown as IExecuteSingleFunctions['helpers'],
 		getNode: () => ({
 			id: 'node-1',
 			name: 'FluentCRM',

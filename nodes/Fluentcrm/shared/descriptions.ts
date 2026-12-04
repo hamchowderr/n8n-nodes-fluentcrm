@@ -84,7 +84,10 @@ export const contactTypeOptions = [
 	{ name: 'Lead', value: 'lead' },
 ];
 
-/** Fields kept by 'Simplify' for contacts: the ten most used, most used first. */
+/**
+ * Fields kept by 'Output: Simplified' for contacts: the ten most used, most used first.
+ * Tags and lists are kept so an agent can see the result of a tag or list change.
+ */
 export const CONTACT_SIMPLE_FIELDS = [
 	'id',
 	'email',
@@ -92,8 +95,8 @@ export const CONTACT_SIMPLE_FIELDS = [
 	'last_name',
 	'status',
 	'contact_type',
-	'phone',
-	'country',
+	'tags',
+	'lists',
 	'created_at',
 	'updated_at',
 ];
