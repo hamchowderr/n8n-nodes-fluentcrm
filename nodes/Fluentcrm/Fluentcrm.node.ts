@@ -8,6 +8,7 @@ import { customFieldFields, customFieldOperations } from './resources/customFiel
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
+import { templateFields, templateOperations } from './resources/template';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -17,7 +18,7 @@ export class Fluentcrm implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Manage contacts, tags, lists, companies and custom fields in FluentCRM',
+		description: 'Manage contacts, tags, lists, companies, custom fields and email templates in FluentCRM',
 		defaults: {
 			name: 'FluentCRM',
 		},
@@ -50,6 +51,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'List', value: 'list' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Tag', value: 'tag' },
+					{ name: 'Template', value: 'template' },
 				],
 				default: 'contact',
 			},
@@ -71,6 +73,8 @@ export class Fluentcrm implements INodeType {
 			...sequenceEmailFields,
 			customFieldOperations,
 			...customFieldFields,
+			templateOperations,
+			...templateFields,
 		],
 	};
 

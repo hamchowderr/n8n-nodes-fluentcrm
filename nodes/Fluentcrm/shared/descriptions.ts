@@ -65,6 +65,7 @@ export const tagLocator = locator('Tag', 'tagId', 'searchTags');
 export const listLocator = locator('List', 'listId', 'searchLists');
 export const companyLocator = locator('Company', 'companyId', 'searchCompanies');
 export const sequenceLocator = locator('Email Sequence', 'sequenceId', 'searchSequences');
+export const templateLocator = locator('Template', 'templateId', 'searchTemplates');
 
 export const contactStatusOptions = [
 	{ name: 'Bounced', value: 'bounced' },

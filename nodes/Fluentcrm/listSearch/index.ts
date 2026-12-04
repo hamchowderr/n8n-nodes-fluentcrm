@@ -55,7 +55,8 @@ function makeSearch(
 		const list = recordsAt(response, dataPath);
 		const results: INodeListSearchItems[] = list.map((record) => ({
 			name: label(record),
-			value: String(record.id),
+			// Templates are WordPress posts: their ID is `ID`.
+			value: String(record.id ?? record.ID),
 		}));
 		// Paginators carry last_page; plain arrays don't, so a full page means "maybe more".
 		const lastPage = getPath(response, `${dataPath.split('.')[0]}.last_page`);
@@ -106,6 +107,7 @@ export const listSearch = {
 		pro: true,
 	}),
 	searchSequenceEmails,
+	searchTemplates: makeSearch('/templates', 'templates.data', (r) => String(r.post_title)),
 };
 
 async function allOptions(
