@@ -20,6 +20,21 @@ const SEARCH_PAGE_SIZE = 50;
 /** Company calls answer 403 while the Companies module is off; the error says so. */
 const companies: RequestExtras = { module: COMPANIES_MODULE };
 
+/** Field definitions for 'Record Type' (contacts or companies). */
+async function objectCustomFields(this: ILoadOptionsFunctions): Promise<IDataObject[]> {
+	const company = this.getCurrentNodeParameter('object') === 'company';
+	const response = await fluentApiRequest.call(
+		this,
+		'GET',
+		company ? '/companies/custom-fields' : '/custom-fields/contacts',
+		{},
+		undefined,
+		company ? companies : {},
+	);
+	const fields = getPath(response, 'fields');
+	return Array.isArray(fields) ? (fields as IDataObject[]) : [];
+}
+
 /** One list-search method per searchable FluentCRM list endpoint. */
 function makeSearch(
 	endpoint: string,
@@ -143,6 +158,26 @@ export const loadOptions = {
 	},
 	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/companies', 'companies.data', 'name', companies);
+	},
+	/** Custom fields of the record type chosen in 'Record Type'; the value is the field's slug. */
+	async getObjectCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return (await objectCustomFields.call(this))
+			.filter((field) => field.slug)
+			.map((field) => ({
+				name: String(field.label ?? field.slug),
+				value: String(field.slug),
+				description: field.type ? `Type: ${String(field.type)}` : undefined,
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	},
+	/** Group names used by the custom fields of the chosen record type. */
+	async getCustomFieldGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const groups = new Set(
+			(await objectCustomFields.call(this)).map((field) => String(field.group ?? '')).filter(Boolean),
+		);
+		return Array.from(groups)
+			.sort((a, b) => a.localeCompare(b))
+			.map((group) => ({ name: group, value: group }));
 	},
 	/** Contact custom fields; the value is the field's slug, the key FluentCRM stores it under. */
 	async getCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

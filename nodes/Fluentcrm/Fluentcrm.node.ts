@@ -4,6 +4,7 @@ import { companyFieldsDescription, companyOperations } from './resources/company
 import { companyNoteFields, companyNoteOperations } from './resources/companyNote';
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
+import { customFieldFields, customFieldOperations } from './resources/customField';
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
@@ -16,7 +17,7 @@ export class Fluentcrm implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Manage contacts, tags, lists and companies in FluentCRM',
+		description: 'Manage contacts, tags, lists, companies and custom fields in FluentCRM',
 		defaults: {
 			name: 'FluentCRM',
 		},
@@ -44,6 +45,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Company Note', value: 'companyNote' },
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
+					{ name: 'Custom Field', value: 'customField' },
 					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
@@ -67,6 +69,8 @@ export class Fluentcrm implements INodeType {
 			...sequenceFields,
 			sequenceEmailOperations,
 			...sequenceEmailFields,
+			customFieldOperations,
+			...customFieldFields,
 		],
 	};
 

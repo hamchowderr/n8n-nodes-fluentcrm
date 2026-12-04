@@ -31,7 +31,13 @@ describe('every operation calls a documented FluentCRM endpoint', () => {
 	it.each(rows.map((row) => [`${row.resource}.${row.operation}`, row]))('%s', (_name, row) => {
 		const request = row.option.routing?.request;
 		expect(request?.method).toBeTruthy();
-		expect(known.has(`${String(request?.method)} ${normalise(String(request?.url))}`)).toBe(true);
+		const url = String(request?.url);
+		// An expression URL picks one of several documented paths; check each one.
+		const paths = url.startsWith('=') ? Array.from(url.matchAll(/'(\/[^']+)'/g), (m) => m[1]) : [url];
+		expect(paths.length).toBeGreaterThan(0);
+		for (const path of paths) {
+			expect(known.has(`${String(request?.method)} ${normalise(path)}`)).toBe(true);
+		}
 	});
 });
 

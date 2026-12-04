@@ -28,6 +28,7 @@ Drop the **FluentCRM** node into a workflow and pick a resource and an operation
 - **Contacts**: create, create or update by email, get, search, tag, add to lists, set custom fields, send a one-off email, track events.
 - **Companies**: create, update, link contacts, bulk update category or type, keep notes.
 - **Tags and lists**: full create, update, delete and bulk actions.
+- **Custom fields**: add, change, remove and regroup contact and company custom fields.
 - **Email sequences and sequence emails** (FluentCRM Pro): build sequences, add or remove contacts, edit each email.
 - **FluentCRM Trigger**: start a workflow when a contact is added or updated.
 
@@ -127,6 +128,7 @@ On a self-hosted n8n: **Settings > Community Nodes > Install**, then enter `n8n-
 | Company Note                   | Create, Bulk Delete, Delete, Get Many, Update                                                                                                                                                                    |
 | Email Sequence (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update, Add Contacts, Remove Contacts, Get Contacts                                                                                                                    |
 | Sequence Email (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update (subject, body, preheader, wait time)                                                                                                                           |
+| Custom Field                   | Create, Delete, Get Many, Rename Group, Update (for contacts or companies)                                                                                                                                       |
 
 **FluentCRM Trigger** (polling)
 
@@ -192,6 +194,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Track Event** needs event tracking turned on in **FluentCRM > Settings > Experimental Features**.
 - **Set Property** changes one field (status, contact type, photo, company or SMS status) on several contacts at once.
 - **Add Contacts** on an email sequence starts it for everyone in the lists and tags you pick, minus any you exclude. Contacts already in the sequence are skipped.
+- **Custom Field** Create, Update and Delete keep every other field. FluentCRM saves all custom fields at once, so the node reads the current fields first. Deleting a field removes its definition, not the values stored on records.
 - **Update** for a tag, list, company or email sequence changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ---
@@ -199,7 +202,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 ## 🗺️ Roadmap
 
 - 📣 **Campaigns, templates and automations**: create and send campaigns, manage templates, add contacts to automations.
-- 🧾 **Custom fields and reports**: manage custom field definitions and read FluentCRM's reports.
+- 🧾 **Reports**: read FluentCRM's reports.
 - 🪝 **Webhook trigger** for FluentCRM Pro, alongside the polling trigger.
 - 👥 **More contact operations**: bulk actions and contact history.
 - 🔎 **Dynamic segments, smart links, labels** and the rest of the FluentCRM REST API.
