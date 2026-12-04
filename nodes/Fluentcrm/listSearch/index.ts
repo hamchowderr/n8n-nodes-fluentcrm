@@ -108,6 +108,7 @@ export const listSearch = {
 		pro: true,
 	}),
 	searchSequenceEmails,
+	searchAutomations: makeSearch('/funnels', 'funnels.data', (r) => String(r.title)),
 	searchTemplates: makeSearch('/templates', 'templates.data', (r) => String(r.post_title)),
 	searchCampaigns: makeSearch(
 		'/campaigns',
@@ -169,6 +170,21 @@ export const loadOptions = {
 	},
 	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/companies', 'companies.data', 'name', companies);
+	},
+	/** Events that can start an automation; the value is FluentCRM's trigger key. */
+	async getAutomationTriggers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const response = await fluentApiRequest.call(this, 'GET', '/funnels/triggers');
+		const triggers = (getPath(response, 'triggers') as IDataObject | undefined) ?? {};
+		return Object.entries(triggers)
+			.map(([value, trigger]) => {
+				const t = (trigger as IDataObject) ?? {};
+				return {
+					name: `${String(t.category ?? 'Other')}: ${String(t.label ?? value)}`,
+					value,
+					description: t.description ? String(t.description) : undefined,
+				};
+			})
+			.sort((a, b) => a.name.localeCompare(b.name));
 	},
 	/** Custom fields of the record type chosen in 'Record Type'; the value is the field's slug. */
 	async getObjectCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

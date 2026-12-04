@@ -28,6 +28,7 @@ Drop the **FluentCRM** node into a workflow and pick a resource and an operation
 - **Contacts**: create, create or update by email, get, search, tag, add to lists, set custom fields, send a one-off email, track events.
 - **Companies**: create, update, link contacts, bulk update category or type, keep notes.
 - **Tags and lists**: full create, update, delete and bulk actions.
+- **Automations**: create, publish and clone automations, save their steps from JSON, and see or manage the contacts in them.
 - **Campaigns**: create and send email campaigns to lists and tags, schedule them, send a test, and read the stats.
 - **Email templates**: create, copy and edit templates, and list the smart codes they can use.
 - **Custom fields**: add, change, remove and regroup contact and company custom fields.
@@ -120,19 +121,20 @@ On a self-hosted n8n: **Settings > Community Nodes > Install**, then enter `n8n-
 
 **FluentCRM node**
 
-| Resource                       | Operations                                                                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contact                        | Create, Create or Update, Delete, Delete Many, Get (by ID or email), Get Many, Search, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists, Set Property, Send Double Opt-In, Send Email, Track Event |
-| Contact Note                   | Create, Bulk Delete, Delete, Get Many, Update                                                                                                                                                                    |
-| Tag                            | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update                                                                                                                                                  |
-| List                           | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update                                                                                                                                                  |
-| Company                        | Create, Bulk Delete, Bulk Update (category or type), Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts, Set Property                                            |
-| Company Note                   | Create, Bulk Delete, Delete, Get Many, Update                                                                                                                                                                    |
-| Email Sequence (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update, Add Contacts, Remove Contacts, Get Contacts                                                                                                                    |
-| Sequence Email (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update (subject, body, preheader, wait time)                                                                                                                           |
-| Custom Field                   | Create, Delete, Get Many, Rename Group, Update (for contacts or companies)                                                                                                                                       |
-| Template                       | Create, Bulk Delete, Delete, Duplicate, Get, Get Many, Get Smart Codes, Update                                                                                                                                   |
-| Campaign                       | Create, Create and Send, Bulk Delete, Delete, Duplicate, Estimate Recipients, Get, Get Emails, Get Many, Get Stats, Pause, Preview HTML, Resume, Schedule, Send Test, Set Recipients, Unschedule, Update         |
+| Resource                       | Operations                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Contact                        | Create, Create or Update, Delete, Delete Many, Get (by ID or email), Get Many, Search, Update, Add Tags, Remove Tags, Add to Lists, Remove From Lists, Set Property, Send Double Opt-In, Send Email, Track Event                     |
+| Contact Note                   | Create, Bulk Delete, Delete, Get Many, Update                                                                                                                                                                                        |
+| Tag                            | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update                                                                                                                                                                      |
+| List                           | Create, Bulk Create, Bulk Delete, Delete, Get, Get Many, Update                                                                                                                                                                      |
+| Company                        | Create, Bulk Delete, Bulk Update (category or type), Delete, Get (by ID, name, email or phone), Get Many, Search, Update, Add Contacts, Remove Contacts, Set Property                                                                |
+| Company Note                   | Create, Bulk Delete, Delete, Get Many, Update                                                                                                                                                                                        |
+| Email Sequence (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update, Add Contacts, Remove Contacts, Get Contacts                                                                                                                                        |
+| Sequence Email (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update (subject, body, preheader, wait time)                                                                                                                                               |
+| Custom Field                   | Create, Delete, Get Many, Rename Group, Update (for contacts or companies)                                                                                                                                                           |
+| Template                       | Create, Bulk Delete, Delete, Duplicate, Get, Get Many, Get Smart Codes, Update                                                                                                                                                       |
+| Campaign                       | Create, Create and Send, Bulk Delete, Delete, Duplicate, Estimate Recipients, Get, Get Emails, Get Many, Get Stats, Pause, Preview HTML, Resume, Schedule, Send Test, Set Recipients, Unschedule, Update                             |
+| Automation                     | Create, Clone, Delete, Get, Get Many, Import, Save Steps, Set Status, Update Title, Change Trigger, Get Triggers, Get Report, Get Email Reports, Get Contacts, Get for Contact, Set Contact Status, Advance Contact, Remove Contacts |
 
 **FluentCRM Trigger** (polling)
 
@@ -200,6 +202,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Add Contacts** on an email sequence starts it for everyone in the lists and tags you pick, minus any you exclude. Contacts already in the sequence are skipped.
 - **Custom Field** Create, Update and Delete keep every other field. FluentCRM saves all custom fields at once, so the node reads the current fields first. Deleting a field removes its definition, not the values stored on records.
 - **Create and Send** for a campaign creates it, sets its subject, body and recipients, and sends it now or schedules it. If a step fails, the message says which one, and the draft stays in FluentCRM. Schedule times are in the WordPress site's time zone.
+- **Save Steps** for an automation takes the steps, trigger settings and status as JSON and replaces the current steps. Contacts enter an automation through its trigger; FluentCRM has no call to add one directly.
 - Campaigns go only to subscribed contacts. **Set Recipients** fails if no subscribed contact matches the lists and tags.
 - **Update** for a tag, list, company, email sequence, template or campaign changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
@@ -207,7 +210,6 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
 ## 🗺️ Roadmap
 
-- 🤖 **Automations**: list automations, add and move contacts through them.
 - 🧾 **Reports**: read FluentCRM's reports.
 - 🪝 **Webhook trigger** for FluentCRM Pro, alongside the polling trigger.
 - 👥 **More contact operations**: bulk actions and contact history.
