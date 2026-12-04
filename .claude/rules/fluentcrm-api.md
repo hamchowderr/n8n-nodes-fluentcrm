@@ -17,6 +17,8 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - `GET /lists` returns `{ lists: [...], pagination }`, not a paginator; tags still use `tags.data` (live, 3.3.5, 2026-12-02).
   - Companies off: company routes answer 403, not 404 (live and source, 3.3.5, 2026-12-02).
   - Tag and list changes don't touch a contact's `updated_at` (live, 3.3.5, 2026-12-02).
+  - `PUT /tags/{id}` and `PUT /lists/{id}` clear `description` and rebuild `slug` from the title when the body leaves them out: send the current values (n8n test on the lab, 3.3.5, 2026-12-04).
+  - Company bulk category/type: `do-bulk-action` with `change_company_category` / `change_company_type`, value in `new_status`; choices from `/reports/ajax-options?option_key=company_industries|company_types` (source and live, 3.3.5, 2026-12-03).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 
 - Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
