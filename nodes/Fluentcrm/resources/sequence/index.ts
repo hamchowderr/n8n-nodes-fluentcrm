@@ -18,11 +18,24 @@ import {
 	keepCurrentValue,
 	operationRouting,
 	resolvePath,
+	simplifyField,
 } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
 
 const show = (operation: string[]) => ({ resource: ['sequence'], operation });
 const GET_PATH = '/sequences/{sequenceId}';
+
+/** Fields kept by 'Simplify' (an email sequence is a campaign record). */
+export const SEQUENCE_SIMPLE_FIELDS = [
+	'id',
+	'title',
+	'slug',
+	'status',
+	'recipients_count',
+	'created_by',
+	'created_at',
+	'updated_at',
+];
 
 const ids = (value: unknown): number[] =>
 	(Array.isArray(value) ? value : []).map((id) => Number(id)).filter((id) => !Number.isNaN(id));
@@ -128,6 +141,7 @@ export const sequenceOperations: INodeProperties = {
 				path: '/sequences',
 				pro: true,
 				rootProperty: 'sequence',
+				simplifyFields: SEQUENCE_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -147,6 +161,7 @@ export const sequenceOperations: INodeProperties = {
 				path: `${GET_PATH}/duplicate`,
 				pro: true,
 				rootProperty: 'sequence',
+				simplifyFields: SEQUENCE_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -159,6 +174,7 @@ export const sequenceOperations: INodeProperties = {
 				path: GET_PATH,
 				pro: true,
 				rootProperty: 'sequence',
+				simplifyFields: SEQUENCE_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -183,6 +199,7 @@ export const sequenceOperations: INodeProperties = {
 				path: '/sequences',
 				pro: true,
 				rootProperty: 'sequences.data',
+				simplifyFields: SEQUENCE_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -208,6 +225,7 @@ export const sequenceOperations: INodeProperties = {
 				path: GET_PATH,
 				pro: true,
 				rootProperty: 'sequence',
+				simplifyFields: SEQUENCE_SIMPLE_FIELDS,
 				preSend: [keepCurrentValue(GET_PATH, 'sequence', '', 'title')],
 			}),
 		},
@@ -247,6 +265,7 @@ export const sequenceFields: INodeProperties[] = [
 	{
 		displayName: 'Title',
 		name: 'title',
+		description: 'The email sequence name. Contacts never see it.',
 		type: 'string',
 		required: true,
 		default: '',
@@ -265,6 +284,7 @@ export const sequenceFields: INodeProperties[] = [
 			{
 				displayName: 'Title',
 				name: 'title',
+				description: 'The email sequence name. Contacts never see it.',
 				type: 'string',
 				default: '',
 				placeholder: 'e.g. New customer onboarding',
@@ -341,4 +361,5 @@ export const sequenceFields: INodeProperties[] = [
 			},
 		],
 	},
+	simplifyField(show(['create', 'duplicate', 'get', 'getAll', 'update'])),
 ];

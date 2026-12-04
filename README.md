@@ -228,7 +228,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what each release adds.
 - **My site uses plain permalinks. Will it work?** Yes. Set **URL Style** to **Plain Permalinks** in the credential.
 - **My host blocks PUT and DELETE.** Turn on **Send PUT, PATCH and DELETE as POST** in the credential.
 - **Can I use it on n8n Cloud?** Once the node is verified by n8n. Until then, install it on a self-hosted n8n.
-- **Can an AI agent use it?** Yes. Add the FluentCRM node as a tool on an n8n AI Agent.
+- **Can an AI agent use it?** Yes. Add the FluentCRM node as a tool on an n8n AI Agent. Leave **Simplify** on so the agent gets the 10 or fewer fields it needs instead of the whole record.
 - **Where does my data go?** Straight from your n8n to your WordPress site. The node calls no other service.
 
 ---

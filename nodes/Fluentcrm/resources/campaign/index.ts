@@ -14,6 +14,7 @@ import {
 	keepCurrentValue,
 	operationRouting,
 	resolveIdParameter,
+	simplify,
 	simplifyField,
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
@@ -36,6 +37,20 @@ export const CAMPAIGN_SIMPLE_FIELDS = [
 	'design_template',
 	'scheduled_at',
 	'created_at',
+	'updated_at',
+];
+
+/** Fields kept by 'Simplify' on Get Emails (one row per recipient). */
+export const CAMPAIGN_EMAIL_SIMPLE_FIELDS = [
+	'id',
+	'campaign_id',
+	'subscriber_id',
+	'email_address',
+	'email_subject',
+	'status',
+	'is_open',
+	'click_counter',
+	'scheduled_at',
 	'updated_at',
 ];
 
@@ -378,7 +393,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns',
 				preSend: [createAndSendPreSend],
-				postReceive: [scheduledCampaign],
+				postReceive: [scheduledCampaign, simplify(['message', ...CAMPAIGN_SIMPLE_FIELDS])],
 			}),
 		},
 		{
@@ -397,6 +412,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/{campaignId}/duplicate',
 				rootProperty: 'campaign',
+				simplifyFields: CAMPAIGN_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -431,6 +447,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'GET',
 				path: '/campaigns/{campaignId}/emails',
 				rootProperty: 'emails',
+				simplifyFields: CAMPAIGN_EMAIL_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -465,6 +482,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/{campaignId}/pause',
 				rootProperty: 'campaign',
+				simplifyFields: CAMPAIGN_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -487,6 +505,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/{campaignId}/resume',
 				rootProperty: 'campaign',
+				simplifyFields: CAMPAIGN_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -499,7 +518,7 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/{campaignId}/schedule',
 				preSend: [schedulePreSend],
-				postReceive: [scheduledCampaign],
+				postReceive: [scheduledCampaign, simplify(['message', ...CAMPAIGN_SIMPLE_FIELDS])],
 			}),
 		},
 		{
@@ -579,6 +598,7 @@ const contentOptions: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. News for {{contact.first_name}}',
@@ -628,6 +648,7 @@ export const campaignFields: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		required: true,
 		displayOptions: { show: show(['createAndSend']) },
@@ -708,6 +729,7 @@ export const campaignFields: INodeProperties[] = [
 	{
 		displayName: 'When',
 		name: 'when',
+		description: 'Whether to send now or at a set time',
 		type: 'options',
 		displayOptions: { show: show(['createAndSend', 'schedule']) },
 		options: [
@@ -786,6 +808,7 @@ export const campaignFields: INodeProperties[] = [
 			{
 				displayName: 'Sort By',
 				name: 'sortBy',
+				description: 'The field to sort the results by',
 				type: 'options',
 				options: [
 					{ name: 'Created', value: 'created_at' },
@@ -799,6 +822,7 @@ export const campaignFields: INodeProperties[] = [
 			{
 				displayName: 'Sort Order',
 				name: 'sortType',
+				description: 'Whether to sort from lowest to highest or highest to lowest',
 				type: 'options',
 				options: [
 					{ name: 'Ascending', value: 'ASC' },
@@ -810,6 +834,7 @@ export const campaignFields: INodeProperties[] = [
 			{
 				displayName: 'Statuses',
 				name: 'statuses',
+				description: 'Only campaigns with one of these statuses',
 				type: 'multiOptions',
 				options: campaignStatusOptions,
 				default: [],
@@ -828,6 +853,7 @@ export const campaignFields: INodeProperties[] = [
 			{
 				displayName: 'Only',
 				name: 'filterType',
+				description: 'Only emails that were opened, clicked, unopened or failed',
 				type: 'options',
 				options: [
 					{ name: 'Clicked', value: 'click' },
@@ -848,5 +874,18 @@ export const campaignFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(show(['create', 'get', 'getAll', 'update'])),
+	simplifyField(
+		show([
+			'create',
+			'createAndSend',
+			'duplicate',
+			'get',
+			'getAll',
+			'getEmails',
+			'pause',
+			'resume',
+			'schedule',
+			'update',
+		]),
+	),
 ];

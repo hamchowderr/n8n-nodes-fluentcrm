@@ -255,6 +255,7 @@ const emailFieldOptions = (forUpdate: boolean): INodeProperties[] => [
 	{
 		displayName: 'Delay Unit',
 		name: 'delayUnit',
+		description: 'The unit of the wait time before this email is sent',
 		type: 'options',
 		options: delayUnitOptions,
 		default: 'days',
@@ -272,6 +273,8 @@ const emailFieldOptions = (forUpdate: boolean): INodeProperties[] => [
 				{
 					displayName: 'Subject',
 					name: 'subject',
+					description:
+						'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 					type: 'string' as const,
 					default: '',
 					placeholder: 'e.g. Welcome to the club',
@@ -292,6 +295,7 @@ export const sequenceEmailFields: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		required: true,
 		default: '',

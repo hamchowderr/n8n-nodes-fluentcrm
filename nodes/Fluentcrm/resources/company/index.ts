@@ -324,6 +324,7 @@ export const companyFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Property',
 		name: 'property',
+		description: 'Which property to set on the company',
 		type: 'options',
 		required: true,
 		default: 'type',
@@ -350,6 +351,7 @@ export const companyFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Logo URL',
 		name: 'logoValue',
+		description: 'A public URL of the logo image',
 		type: 'string',
 		required: true,
 		default: '',
@@ -466,6 +468,7 @@ export const companyFieldsDescription: INodeProperties[] = [
 	{
 		...text('Name', 'name', 'name', 'e.g. Acme Inc'),
 		required: true,
+		description: 'The company name shown in FluentCRM',
 		displayOptions: { show: show(['create']) },
 	},
 	{

@@ -17,6 +17,9 @@ export function locator(
 		type: 'resourceLocator',
 		default: { mode: 'list', value: '' },
 		required: true,
+		description: withEmail
+			? `The ${displayName.toLowerCase()}, picked from the list or given by its FluentCRM ID or email address`
+			: `The ${displayName.toLowerCase()}, picked from the list or given by its FluentCRM ID`,
 		modes: [
 			{
 				displayName: 'From List',

@@ -4,7 +4,13 @@ import {
 	contactLocator,
 	contactStatusOptions,
 } from '../../shared/descriptions';
-import { addToBody, getManyFields, operationRouting, simplifyField } from '../../shared/routing';
+import {
+	addToBody,
+	getManyFields,
+	operationRouting,
+	simplify,
+	simplifyField,
+} from '../../shared/routing';
 import { contactFields } from './fields';
 import {
 	deletedMany,
@@ -112,7 +118,7 @@ export const contactOperations: INodeProperties = {
 				method: 'POST',
 				path: '/subscribers/bulk-add-update',
 				preSend: [addToBody({ force_update: true })],
-				postReceive: [upsertResult],
+				postReceive: [upsertResult, simplify(['action', ...CONTACT_SIMPLE_FIELDS])],
 			}),
 		},
 		{
@@ -197,7 +203,7 @@ export const contactOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: '/subscribers/search-contacts',
-				postReceive: [searchResults],
+				postReceive: [searchResults, simplify(CONTACT_SIMPLE_FIELDS)],
 			}),
 		},
 		{
@@ -294,6 +300,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Property',
 		name: 'property',
+		description: 'Which property to set on the contacts',
 		type: 'options',
 		required: true,
 		default: 'status',
@@ -310,6 +317,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Status',
 		name: 'statusValue',
+		description: 'The subscription status to give the contacts',
 		type: 'options',
 		required: true,
 		default: 'subscribed',
@@ -320,6 +328,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Contact Type',
 		name: 'contactTypeValue',
+		description: 'Whether the contacts are leads or customers',
 		type: 'options',
 		required: true,
 		default: 'lead',
@@ -377,6 +386,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		required: true,
 		default: '',
@@ -426,6 +436,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Title',
 		name: 'eventTitle',
+		description: 'A short name for the event, for example "Visited pricing page"',
 		type: 'string',
 		required: true,
 		default: '',
@@ -479,6 +490,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 			{
 				displayName: 'If No Contact Found',
 				name: 'ifNotFound',
+				description: 'What to do when no contact matches',
 				type: 'options',
 				options: [
 					{
@@ -501,6 +513,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 	{
 		displayName: 'Email',
 		name: 'email',
+		description: 'The email address of the new contact. It must not belong to another contact.',
 		type: 'string',
 		placeholder: 'e.g. nathan@example.com',
 		required: true,
@@ -624,6 +637,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 			{
 				displayName: 'Statuses',
 				name: 'statuses',
+				description: 'Only contacts with one of these subscription statuses',
 				type: 'multiOptions',
 				options: contactStatusOptions,
 				default: [],
@@ -652,6 +666,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 			{
 				displayName: 'Sort By',
 				name: 'sortBy',
+				description: 'The field to sort the results by',
 				type: 'options',
 				options: [
 					{ name: 'Created At', value: 'created_at' },
@@ -667,6 +682,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 			{
 				displayName: 'Sort Order',
 				name: 'sortOrder',
+				description: 'Whether to sort from lowest to highest or highest to lowest',
 				type: 'options',
 				options: [
 					{ name: 'Ascending', value: 'ASC' },
@@ -687,6 +703,8 @@ export const contactFieldsDescription: INodeProperties[] = [
 			'addToLists',
 			'removeTags',
 			'removeFromLists',
+			'search',
+			'upsert',
 		]),
 	),
 ];

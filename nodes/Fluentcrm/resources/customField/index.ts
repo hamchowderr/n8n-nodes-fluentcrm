@@ -375,6 +375,7 @@ export const customFieldFields: INodeProperties[] = [
 	{
 		displayName: 'Field Type',
 		name: 'fieldType',
+		description: 'The kind of value the field holds, such as text, a number, a date or a choice',
 		type: 'options',
 		displayOptions: { show: show(['create']) },
 		options: typeOptions,
@@ -437,6 +438,8 @@ export const customFieldFields: INodeProperties[] = [
 			{
 				displayName: 'Field Type',
 				name: 'fieldType',
+				description:
+					'The kind of value the field holds, such as text, a number, a date or a choice',
 				type: 'options',
 				options: typeOptions,
 				default: 'text',
@@ -444,6 +447,8 @@ export const customFieldFields: INodeProperties[] = [
 			{
 				displayName: 'Group',
 				name: 'group',
+				description:
+					'The group the field is shown under in FluentCRM, for example "Custom Profile Data"',
 				type: 'string',
 				default: '',
 				placeholder: 'e.g. Default',
@@ -451,6 +456,7 @@ export const customFieldFields: INodeProperties[] = [
 			{
 				displayName: 'Label',
 				name: 'label',
+				description: 'The field name shown in FluentCRM',
 				type: 'string',
 				default: '',
 				placeholder: 'e.g. Membership Level',
@@ -472,6 +478,7 @@ export const customFieldFields: INodeProperties[] = [
 	{
 		displayName: 'New Group Name',
 		name: 'newName',
+		description: 'The new name for the group',
 		type: 'string',
 		required: true,
 		displayOptions: { show: show(['renameGroup']) },

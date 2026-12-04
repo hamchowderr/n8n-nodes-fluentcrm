@@ -14,6 +14,7 @@ import {
 	operationRouting,
 	refetch,
 	resolveIdParameter,
+	simplify,
 	simplifyField,
 } from '../../shared/routing';
 
@@ -33,6 +34,22 @@ export const AUTOMATION_SIMPLE_FIELDS = [
 	'status',
 	'description',
 	'subscribers_count',
+	'created_at',
+	'updated_at',
+];
+
+/**
+ * Fields kept by 'Simplify' on a contact's run through an automation. Get Contacts adds the
+ * contact ('subscriber'), Get for Contact adds the automation ('funnel').
+ */
+export const AUTOMATION_RUN_SIMPLE_FIELDS = [
+	'id',
+	'funnel_id',
+	'subscriber_id',
+	'status',
+	'last_sequence_id',
+	'next_sequence_id',
+	'next_execution_time',
 	'created_at',
 	'updated_at',
 ];
@@ -181,6 +198,7 @@ export const automationOperations: INodeProperties = {
 				path: '/funnels/{automationId}/change-trigger',
 				preSend: [keepCurrentValue(byId, 'funnel', '', 'title')],
 				rootProperty: 'funnel',
+				simplifyFields: AUTOMATION_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -192,6 +210,7 @@ export const automationOperations: INodeProperties = {
 				method: 'POST',
 				path: '/funnels/{automationId}/clone',
 				rootProperty: 'funnel',
+				simplifyFields: AUTOMATION_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -199,7 +218,12 @@ export const automationOperations: INodeProperties = {
 			value: 'create',
 			action: 'Create automation',
 			description: 'Add a draft automation with a trigger. Add its steps with Save Steps.',
-			routing: operationRouting({ method: 'POST', path: '/funnels', rootProperty: 'funnel' }),
+			routing: operationRouting({
+				method: 'POST',
+				path: '/funnels',
+				rootProperty: 'funnel',
+				simplifyFields: AUTOMATION_SIMPLE_FIELDS,
+			}),
 		},
 		{
 			name: 'Delete',
@@ -229,6 +253,7 @@ export const automationOperations: INodeProperties = {
 				method: 'GET',
 				path: '/funnels/{automationId}/subscribers',
 				rootProperty: 'funnel_subscribers',
+				simplifyFields: [...AUTOMATION_RUN_SIMPLE_FIELDS, 'subscriber'],
 			}),
 		},
 		{
@@ -240,6 +265,7 @@ export const automationOperations: INodeProperties = {
 				method: 'GET',
 				path: '/funnels/subscriber/{contactId}/automations',
 				rootProperty: 'automations',
+				simplifyFields: [...AUTOMATION_RUN_SIMPLE_FIELDS, 'funnel'],
 			}),
 		},
 		{
@@ -297,6 +323,7 @@ export const automationOperations: INodeProperties = {
 				path: '/funnels/import',
 				preSend: [importBody],
 				rootProperty: 'funnel',
+				simplifyFields: AUTOMATION_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -343,7 +370,7 @@ export const automationOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'PUT',
 				path: byId,
-				postReceive: [refetch(byId, 'funnel')],
+				postReceive: [refetch(byId, 'funnel'), simplify(AUTOMATION_SIMPLE_FIELDS)],
 			}),
 		},
 		{
@@ -354,7 +381,7 @@ export const automationOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'PUT',
 				path: '/funnels/funnel/{automationId}/title',
-				postReceive: [refetch(byId, 'funnel')],
+				postReceive: [refetch(byId, 'funnel'), simplify(AUTOMATION_SIMPLE_FIELDS)],
 			}),
 		},
 	],
@@ -402,6 +429,7 @@ export const automationFields: INodeProperties[] = [
 	{
 		displayName: 'Title',
 		name: 'title',
+		description: 'The automation name. Contacts never see it.',
 		type: 'string',
 		required: true,
 		displayOptions: { show: show(['create']) },
@@ -412,6 +440,7 @@ export const automationFields: INodeProperties[] = [
 	{
 		displayName: 'Title',
 		name: 'title',
+		description: 'The automation name. Contacts never see it.',
 		type: 'string',
 		required: true,
 		displayOptions: { show: show(['updateTitle']) },
@@ -435,6 +464,7 @@ export const automationFields: INodeProperties[] = [
 			{
 				displayName: 'Description',
 				name: 'description',
+				description: 'A note about what the automation is for',
 				type: 'string',
 				default: '',
 				routing: { send: { type: 'body', property: 'funnel.description' } },
@@ -444,6 +474,7 @@ export const automationFields: INodeProperties[] = [
 	{
 		displayName: 'Status',
 		name: 'status',
+		description: 'Published automations run; drafts do not',
 		type: 'options',
 		required: true,
 		displayOptions: { show: show(['setStatus']) },
@@ -457,6 +488,7 @@ export const automationFields: INodeProperties[] = [
 	{
 		displayName: 'Status',
 		name: 'contactStatus',
+		description: 'The new status of the contact\'s run through the automation',
 		type: 'options',
 		required: true,
 		displayOptions: { show: show(['setContactStatus']) },
@@ -527,6 +559,7 @@ export const automationFields: INodeProperties[] = [
 			{
 				displayName: 'Sort By',
 				name: 'sortBy',
+				description: 'The field to sort the results by',
 				type: 'options',
 				options: [
 					{ name: 'Created', value: 'id' },
@@ -539,6 +572,7 @@ export const automationFields: INodeProperties[] = [
 			{
 				displayName: 'Sort Order',
 				name: 'sortType',
+				description: 'Whether to sort from lowest to highest or highest to lowest',
 				type: 'options',
 				options: [
 					{ name: 'Ascending', value: 'ASC' },
@@ -568,6 +602,7 @@ export const automationFields: INodeProperties[] = [
 			{
 				displayName: 'Status',
 				name: 'status',
+				description: 'Published automations run; drafts do not',
 				type: 'options',
 				options: [
 					{ name: 'Active', value: 'active' },
@@ -582,5 +617,18 @@ export const automationFields: INodeProperties[] = [
 			},
 		],
 	},
-	simplifyField(show(['get', 'getAll'])),
+	simplifyField(
+		show([
+			'changeTrigger',
+			'clone',
+			'create',
+			'get',
+			'getAll',
+			'getContactAutomations',
+			'getContacts',
+			'import',
+			'setStatus',
+			'updateTitle',
+		]),
+	),
 ];

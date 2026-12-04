@@ -256,6 +256,7 @@ const templateFieldOptions: INodeProperties[] = [
 	{
 		displayName: 'Name',
 		name: 'name',
+		description: 'The template name shown in FluentCRM',
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. Welcome Email',
@@ -270,6 +271,7 @@ const templateFieldOptions: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		default: '',
 		placeholder: 'e.g. Welcome aboard, {{contact.first_name}}',
@@ -294,6 +296,7 @@ export const templateFields: INodeProperties[] = [
 	{
 		displayName: 'Subject',
 		name: 'subject',
+		description: 'The email subject line. Smart codes such as {{contact.first_name}} work here.',
 		type: 'string',
 		required: true,
 		displayOptions: { show: show(['create']) },
@@ -359,6 +362,7 @@ export const templateFields: INodeProperties[] = [
 			{
 				displayName: 'Sort By',
 				name: 'orderBy',
+				description: 'The field to sort the results by',
 				type: 'options',
 				options: [
 					{ name: 'Created', value: 'ID' },
@@ -371,6 +375,7 @@ export const templateFields: INodeProperties[] = [
 			{
 				displayName: 'Sort Order',
 				name: 'order',
+				description: 'Whether to sort from lowest to highest or highest to lowest',
 				type: 'options',
 				options: [
 					{ name: 'Ascending', value: 'asc' },
