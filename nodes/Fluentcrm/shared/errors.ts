@@ -10,6 +10,8 @@ export const PLUGIN_LABEL = 'FluentCRM';
 export interface ErrorContext {
 	/** The operation needs the Pro add-on; a missing route then means "Pro isn't active". */
 	pro?: boolean;
+	/** The operation belongs to an optional module; a 403 may then mean the module is off. */
+	module?: string;
 	itemIndex?: number;
 	/** Added to the description of a 400 or 422 answer. */
 	hint?: string;
@@ -88,6 +90,14 @@ export function fluentApiError(
 			`${PLUGIN_LABEL} didn't accept the username or application password`,
 			"Check 'Username' (the WordPress login, not the email) and 'Application Password' in the credential. If both are right, the server may be removing the Authorization header: see the note at the bottom of the credential.",
 			{ cause: 'credential-invalid' },
+		);
+	}
+
+	if (statusCode === 403 && context.module) {
+		return build(
+			`${PLUGIN_LABEL} refused the ${context.module.toLowerCase()} request`,
+			`Turn on ${context.module} in ${PLUGIN_LABEL} > Settings > Experimental Features. If it is on, give the user in the credential the ${PLUGIN_LABEL} permission this action needs.`,
+			{ cause: 'configuration-invalid' },
 		);
 	}
 

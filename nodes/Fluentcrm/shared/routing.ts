@@ -34,6 +34,17 @@ export interface OperationSpec {
 	path: string;
 	/** The route comes from the Pro add-on. */
 	pro?: boolean;
+	/**
+	 * The route belongs to an optional FluentCRM module (e.g. 'Companies'). A
+	 * 403 then may mean the module is off.
+	 */
+	module?: string;
+	/**
+	 * Locator parameter (and its display name) whose extra modes (other than list and id) look the
+	 * record up by that field: the token becomes `0` and the query gets
+	 * `find_by=<mode>&find_by_value=<value>`.
+	 */
+	findBy?: { parameter: string; label: string };
 	/** Where the record (or list of records) sits in the response, e.g. `subscriber` or `subscribers.data`. */
 	rootProperty?: string;
 	/** Replace the response with `{ deleted: true }`. */
@@ -248,7 +259,7 @@ export function refetch(getPathTemplate: string, rootProperty = ''): PostReceive
 
 /** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
 export function checkResponse(
-	spec: Pick<OperationSpec, 'pro' | 'rootProperty' | 'notFoundParameter' | 'hint'>,
+	spec: Pick<OperationSpec, 'pro' | 'module' | 'rootProperty' | 'notFoundParameter' | 'hint'>,
 ): PostReceiveAction {
 	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
 	return async function (
@@ -268,6 +279,7 @@ export function checkResponse(
 		if (response.statusCode >= 300) {
 			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
 				pro: spec.pro,
+				module: spec.module,
 				itemIndex,
 				hint: spec.hint,
 			});
@@ -346,6 +358,35 @@ export async function paginateAll(
 	return results;
 }
 
+/**
+ * preSend factory: when locator `name` is in a lookup mode (anything but list
+ * and id), sends `find_by` + `find_by_value` and puts `0` in the path.
+ */
+export function findByLocator(name: string, label: string): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const raw = this.getNodeParameter(name, undefined, { extractValue: false }) as
+			| ResourceLocatorValue
+			| undefined;
+		const mode = typeof raw === 'object' && raw !== null ? raw.mode : undefined;
+		if (!mode || mode === 'list' || mode === 'id') return requestOptions;
+		const value = String(this.getNodeParameter(name, '', { extractValue: true }) ?? '').trim();
+		if (value === '') {
+			throw new NodeOperationError(this.getNode(), `'${label}' is empty`, {
+				description: 'Enter the value to look the record up by.',
+				itemIndex: itemIndexOf(this),
+			});
+		}
+		return {
+			...requestOptions,
+			url: String(requestOptions.url ?? '').replace(`{${name}}`, '0'),
+			qs: { ...((requestOptions.qs as IDataObject) ?? {}), find_by: mode, find_by_value: value },
+		};
+	};
+}
+
 /** Builds the `routing` for one operation option. */
 export function operationRouting(spec: OperationSpec): INodePropertyOptions['routing'] {
 	const postReceive: PostReceiveAction[] = [checkResponse(spec)];
@@ -359,7 +400,13 @@ export function operationRouting(spec: OperationSpec): INodePropertyOptions['rou
 
 	return {
 		request: { method: spec.method, url: spec.path },
-		send: { preSend: [resolvePathParameters, ...(spec.preSend ?? [])] },
+		send: {
+			preSend: [
+				...(spec.findBy ? [findByLocator(spec.findBy.parameter, spec.findBy.label)] : []),
+				resolvePathParameters,
+				...(spec.preSend ?? []),
+			],
+		},
 		output: { postReceive },
 	};
 }
@@ -421,7 +468,7 @@ export function addToBody(values: IDataObject): PreSendAction {
 }
 
 /** Reads an ID-list parameter: a comma-separated string or an array from an expression. */
-function idList(this: IExecuteSingleFunctions, name: string, label: string): number[] {
+export function idList(this: IExecuteSingleFunctions, name: string, label: string): number[] {
 	const raw = this.getNodeParameter(name, '') as string | Array<string | number>;
 	const parts = Array.isArray(raw) ? raw.map(String) : String(raw).split(',');
 	const ids = parts.map((part) => part.trim()).filter((part) => part !== '');

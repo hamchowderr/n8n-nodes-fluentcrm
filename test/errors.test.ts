@@ -27,6 +27,12 @@ describe('fluentApiError', () => {
 		expect(error.message).toContain('FluentCRM Pro');
 	});
 
+	it('points a 403 on a module route at the module setting', () => {
+		const error = fluentApiError(node, 403, { code: 'rest_forbidden' }, { module: 'Companies' });
+		expect(error.message).toBe('FluentCRM refused the companies request');
+		expect(error.description).toContain('Experimental Features');
+	});
+
 	it('adds the operation hint to a 422 description', () => {
 		const error = fluentApiError(
 			node,

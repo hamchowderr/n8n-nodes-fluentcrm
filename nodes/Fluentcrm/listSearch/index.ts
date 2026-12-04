@@ -10,9 +10,14 @@ import {
 	fluentApiRequestAllItems,
 	getPath,
 	recordsAt,
+	type RequestExtras,
 } from '../shared/transport';
+import { COMPANIES_MODULE } from '../resources/company';
 
 const SEARCH_PAGE_SIZE = 50;
+
+/** Company calls answer 403 while the Companies module is off; the error says so. */
+const companies: RequestExtras = { module: COMPANIES_MODULE };
 
 /** One list-search method per searchable FluentCRM list endpoint. */
 function makeSearch(
@@ -20,7 +25,7 @@ function makeSearch(
 	dataPath: string,
 	label: (record: IDataObject) => string,
 	extraQs: IDataObject = {},
-	pro = false,
+	extras: RequestExtras = {},
 ) {
 	return async function (
 		this: ILoadOptionsFunctions,
@@ -30,7 +35,7 @@ function makeSearch(
 		const page = paginationToken ? Number(paginationToken) : 1;
 		const qs: IDataObject = { ...extraQs, page, per_page: SEARCH_PAGE_SIZE };
 		if (filter) qs.search = filter;
-		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, { pro });
+		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, extras);
 		const list = recordsAt(response, dataPath);
 		const results: INodeListSearchItems[] = list.map((record) => ({
 			name: label(record),
@@ -53,8 +58,10 @@ export const listSearch = {
 	searchContacts: makeSearch('/subscribers', 'subscribers.data', contactLabel),
 	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
 	searchLists: makeSearch('/lists', 'lists', (r) => String(r.title), { exclude_counts: 1 }),
-	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name)),
-	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, true),
+	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name), {}, companies),
+	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, {
+		pro: true,
+	}),
 };
 
 async function allOptions(
@@ -62,16 +69,43 @@ async function allOptions(
 	endpoint: string,
 	dataPath: string,
 	labelKey = 'title',
+	extras: RequestExtras = {},
 ): Promise<INodePropertyOptions[]> {
-	const records = await fluentApiRequestAllItems.call(this, endpoint, dataPath, {
-		exclude_counts: 1,
-	});
+	const records = await fluentApiRequestAllItems.call(
+		this,
+		endpoint,
+		dataPath,
+		{ exclude_counts: 1 },
+		0,
+		extras,
+	);
 	return records
 		.map((record) => ({ name: String(record[labelKey]), value: Number(record.id) }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Choices FluentCRM's own filters offer (`/reports/ajax-options`), including any a site adds. */
+async function ajaxOptions(
+	this: ILoadOptionsFunctions,
+	optionKey: string,
+): Promise<INodePropertyOptions[]> {
+	const response = await fluentApiRequest.call(this, 'GET', '/reports/ajax-options', {
+		option_key: optionKey,
+	});
+	const options = getPath(response, 'options');
+	return (Array.isArray(options) ? (options as IDataObject[]) : []).map((option) => ({
+		name: String(option.title ?? option.id),
+		value: String(option.id),
+	}));
+}
+
 export const loadOptions = {
+	async getCompanyCategories(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_industries');
+	},
+	async getCompanyTypes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return await ajaxOptions.call(this, 'company_types');
+	},
 	async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/tags', 'tags.data');
 	},
@@ -79,7 +113,7 @@ export const loadOptions = {
 		return await allOptions.call(this, '/lists', 'lists');
 	},
 	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-		return await allOptions.call(this, '/companies', 'companies.data', 'name');
+		return await allOptions.call(this, '/companies', 'companies.data', 'name', companies);
 	},
 	/** Contact custom fields; the value is the field's slug, the key FluentCRM stores it under. */
 	async getCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

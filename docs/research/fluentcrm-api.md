@@ -869,6 +869,9 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
     - That `POST /subscribers/sync-segments` returns full contact records under `subscribers`.
     - Whether `per_page` above 100 is capped on `/subscribers` (Get Many sends the 'Limit' as `per_page` when 'Return All' is off).
     - Array query values are sent as `statuses[0]=subscribed` (n8n's default), which PHP reads the same as `statuses[]=`.
+    - Companies module off: **settled from source (3.3.5, 2026-12-02).** The routes stay registered; `CompanyPolicy` returns false while `Helper::isCompanyEnabled()` is off, so every company call answers 403. The node's 403 message on company operations names the setting. Still unverified: the menu path "Settings > Experimental Features".
+    - Get company by name, email or phone: **settled from source.** `CompanyController::find` reads `find_by` (`name`, `email`, `phone`) + `find_by_value` and ignores the path ID; no match is a 422 "Company not found".
+    - `POST /companies/do-bulk-action`: **settled from source.** It acts on the `company_ids` given in one call and has no `is_completed` loop; the node sends one request. Company types come from `Helper::companyTypes()` (Prospect, Partner, Reseller, Vendor, Other, filterable).
     - Send Email sends `campaign.settings: {}` and `design_template: simple`, copied from the API reference example. Check the email arrives with that shape, or read the real values from `GET /subscribers/{id}/emails/template-mock`.
     - SMS Status values for Set Property: the node takes free text because the allowed values aren't documented.
     - The exact 422 body for Track Event with event tracking off (the reference shows `error_code` but no example). The node adds a hint naming the setting to any 422 from that route.
