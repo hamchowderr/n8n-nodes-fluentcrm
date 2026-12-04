@@ -5,7 +5,6 @@ import type {
 	INode,
 	INodeExecutionData,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	deletedMany,
@@ -71,43 +70,24 @@ describe('syncSegments', () => {
 });
 
 describe('upsertResult', () => {
-	it('reports a created contact, read back in full', async () => {
-		const { ctx, request } = context({ email: 'n@example.com' }, [
-			{
-				statusCode: 200,
-				body: { subscriber: { id: 1, email: 'n@example.com', first_name: 'Nathan', tags: [] } },
-			},
-		]);
+	it('outputs the saved contact with its action', async () => {
+		const { ctx, request } = context({ email: 'n@example.com' });
 		const out = await upsertResult.call(
 			ctx,
-			items({ created: [{ id: 1, email: 'n@example.com' }], updated: [], invalids: [] }),
+			items({
+				message: 'The contact has been updated.',
+				contact: { id: 1, email: 'n@example.com', first_name: 'Nathan' },
+				action_type: 'updated',
+			}),
 			ok({}),
 		);
-		expect(out[0].json).toMatchObject({ action: 'created', id: 1, first_name: 'Nathan' });
-		expect(request.mock.calls[0][1]).toMatchObject({ method: 'GET', url: '/subscribers/1' });
-	});
-
-	it('reports an updated contact', async () => {
-		const { ctx } = context({ email: 'n@example.com' }, [
-			{ statusCode: 200, body: { subscriber: { id: 2, email: 'n@example.com' } } },
-		]);
-		const out = await upsertResult.call(
-			ctx,
-			items({ created: [], updated: [{ id: 2, email: 'n@example.com' }], invalids: [] }),
-			ok({}),
-		);
-		expect(out[0].json).toMatchObject({ action: 'updated', id: 2 });
-	});
-
-	it('throws when the contact was rejected', async () => {
-		const { ctx } = context({ email: 'bad' });
-		await expect(
-			upsertResult.call(
-				ctx,
-				items({ created: [], updated: [], invalids: [{ email: 'bad' }] }),
-				ok({}),
-			),
-		).rejects.toBeInstanceOf(NodeApiError);
+		expect(out[0].json).toEqual({
+			action: 'updated',
+			id: 1,
+			email: 'n@example.com',
+			first_name: 'Nathan',
+		});
+		expect(request).not.toHaveBeenCalled();
 	});
 });
 

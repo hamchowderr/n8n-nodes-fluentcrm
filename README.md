@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](#-license)
 [![Status: beta](https://img.shields.io/badge/status-beta-orange)](CHANGELOG.md)
 [![n8n: 2.46.1+](https://img.shields.io/badge/n8n-2.46.1%2B-EA4B71?logo=n8n&logoColor=white)](#-compatibility)
-[![FluentCRM: 3.2+](https://img.shields.io/badge/FluentCRM-3.2%2B-7743E6)](https://fluentcrm.com/)
+[![FluentCRM: 3.2.6+](https://img.shields.io/badge/FluentCRM-3.2.6%2B-7743E6)](https://fluentcrm.com/)
 [![n8n community node](https://img.shields.io/badge/n8n-community%20node-111)](https://docs.n8n.io/integrations/community-nodes/)
 
 </div>
@@ -182,7 +182,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 |               | Version                                           |
 | ------------- | ------------------------------------------------- |
 | n8n           | 2.46.1 or later                                   |
-| FluentCRM     | 3.2 REST API or later (tested on 3.3.5)           |
+| FluentCRM     | 3.2.6 or later (tested on 3.3.5)                  |
 | FluentCRM Pro | Needed only for Email Sequence and Sequence Email |
 | n8n-workflow  | Tested with 3.4.1                                 |
 

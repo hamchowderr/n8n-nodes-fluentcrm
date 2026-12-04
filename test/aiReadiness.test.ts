@@ -85,14 +85,6 @@ function context(parameters: IDataObject): IExecuteSingleFunctions {
 		getNodeParameter: ((name: string, fallback?: unknown) =>
 			name in parameters ? parameters[name] : fallback) as IExecuteSingleFunctions['getNodeParameter'],
 		getItemIndex: () => 0,
-		helpers: {
-			// Create or Update reads the saved contact back.
-			httpRequestWithAuthentication: async () => ({
-				statusCode: 200,
-				headers: {},
-				body: { subscriber: wideRecord() },
-			}),
-		} as unknown as IExecuteSingleFunctions['helpers'],
 		getNode: () => ({
 			id: 'node-1',
 			name: 'FluentCRM',
@@ -183,7 +175,7 @@ describe('AI tool readiness', () => {
 		const items = await runPostReceive(
 			'contact',
 			'upsert',
-			{ created: [wideRecord()], updated: [], invalids: [] },
+			{ contact: wideRecord(), action_type: 'created', message: 'The contact has been added.' },
 			{ output: 'simplified', email: 'nathan@example.com' },
 		);
 		expect(items[0].json.action).toBe('created');
@@ -227,7 +219,7 @@ describe('AI tool readiness', () => {
 		const items = await runPostReceive(
 			'contact',
 			'upsert',
-			{ created: [wideRecord()], updated: [], invalids: [] },
+			{ contact: wideRecord(), action_type: 'created', message: 'The contact has been added.' },
 			{ output: 'selected', fields: ['noise_3'], email: 'nathan@example.com' },
 		);
 		expect(items[0].json).toEqual({ id: 7, action: 'created', noise_3: 3 });

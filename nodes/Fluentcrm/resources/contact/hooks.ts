@@ -1,15 +1,12 @@
 import type {
 	IDataObject,
 	IExecuteSingleFunctions,
-	JsonObject,
 	IHttpRequestOptions,
 	INodeExecutionData,
 	PostReceiveAction,
 	PreSendAction,
 } from 'n8n-workflow';
-import { NodeApiError } from 'n8n-workflow';
 import { deletedCount, idListBody, resolveIdParameter } from '../../shared/routing';
-import { fluentApiRequest } from '../../shared/transport';
 
 /** Delete Many: 'Contact IDs' goes out as `{ subscribers: [ids] }`. */
 export const deleteManyBody = idListBody('contactIds', 'Contact IDs', 'subscribers');
@@ -49,35 +46,18 @@ export function syncSegments(
 /** Delete Many: `{ deleted: true, count }`. */
 export const deletedMany = deletedCount('contactIds');
 
+/**
+ * postReceive for Create or Update (`POST /subscribers` with `__force_update`):
+ * FluentCRM answers `{ message, contact, action_type }`. Outputs the contact with
+ * `action` ('created' or 'updated'). Rejections arrive as a 422, handled by checkResponse.
+ */
 export const upsertResult: PostReceiveAction = async function (
 	this: IExecuteSingleFunctions,
 	items: INodeExecutionData[],
 ): Promise<INodeExecutionData[]> {
 	const body = (items[0]?.json ?? {}) as IDataObject;
-	const created = Array.isArray(body.created) ? (body.created as IDataObject[]) : [];
-	const updated = Array.isArray(body.updated) ? (body.updated as IDataObject[]) : [];
-	const saved = created[0] ?? updated[0];
-	if (saved) {
-		// The bulk endpoint answers with only id, email and status: read the whole contact back.
-		const action = created.length > 0 ? 'created' : 'updated';
-		const response = await fluentApiRequest.call(this, 'GET', `/subscribers/${String(saved.id)}`);
-		const subscriber = (response as IDataObject).subscriber as IDataObject | undefined;
-		return [{ json: { action, ...(subscriber ?? saved) } }];
-	}
-	const email = String(this.getNodeParameter('email', ''));
-	const invalids = Array.isArray(body.invalids) ? body.invalids : [];
-	if (invalids.length === 0) return [{ json: { action: 'unchanged', email } }];
-	let itemIndex = 0;
-	try {
-		itemIndex = this.getItemIndex();
-	} catch {
-		itemIndex = 0;
-	}
-	throw new NodeApiError(this.getNode(), body as JsonObject, {
-		message: `FluentCRM didn't accept the contact '${email}' [item ${itemIndex}]`,
-		description: "Check that 'Email' is a valid email address and isn't blocked in FluentCRM.",
-		itemIndex,
-	});
+	const contact = (body.contact as IDataObject | undefined) ?? {};
+	return [{ json: { action: body.action_type, ...contact } }];
 };
 
 /**

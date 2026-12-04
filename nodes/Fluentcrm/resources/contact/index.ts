@@ -117,8 +117,8 @@ export const contactOperations: INodeProperties = {
 			description: 'Create a new record, or update the current one if it already exists (upsert)',
 			routing: operationRouting({
 				method: 'POST',
-				path: '/subscribers/bulk-add-update',
-				preSend: [addToBody({ force_update: true })],
+				path: '/subscribers',
+				preSend: [addToBody({ __force_update: 'yes' })],
 				postReceive: [upsertResult, simplify(CONTACT_SIMPLE_FIELDS, ['action'])],
 			}),
 		},
@@ -556,7 +556,19 @@ export const contactFieldsDescription: INodeProperties[] = [
 		default: '',
 		description: 'The contact with this email is updated; if there is none, a contact is created',
 		displayOptions: { show: show(['upsert']) },
-		routing: { send: { type: 'body', property: 'contacts[0].email' } },
+		routing: { send: { type: 'body', property: 'email' } },
+	},
+	{
+		displayName: 'Status',
+		name: 'status',
+		type: 'options',
+		options: createStatusOptions,
+		required: true,
+		default: 'subscribed',
+		description:
+			"The contact's subscription status. FluentCRM never changes a subscribed contact's status here; any other contact, including an unsubscribed or bounced one, gets this status.",
+		displayOptions: { show: show(['upsert']) },
+		routing: { send: { type: 'body', property: 'status' } },
 	},
 	{
 		displayName: 'Additional Fields',
@@ -566,7 +578,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: show(['upsert']) },
 		options: [
-			...contactFields('contacts[0].', { tags: 'tags', lists: 'lists' }, true),
+			...contactFields('', { tags: 'tags', lists: 'lists' }, false),
 			doubleOptIn('double_optin'),
 		].sort((a, b) => a.displayName.localeCompare(b.displayName)),
 	},

@@ -131,17 +131,13 @@ function readJson(context: IExecuteSingleFunctions, name: string, label: string)
 }
 
 /**
- * preSend for Save Steps. FluentCRM reads the trigger's settings from
- * `funnel_settings`; the documented `settings` key is ignored (live, 3.3.5).
- * A `settings` key in the user's JSON is moved there.
+ * preSend for Save Steps: sends the user's JSON as it is. FluentCRM reads the
+ * trigger's settings from `funnel_settings` (FunnelHelper, live 3.3.5); its docs
+ * say `settings`, which is ignored. Reported upstream; the node does not rename keys.
  */
 export const saveStepsBody: PreSendAction = async function (requestOptions) {
 	const json = readJson(this, 'stepsJson', 'Steps (JSON)');
 	const body: IDataObject = { ...json };
-	if (body.funnel_settings === undefined && body.settings !== undefined) {
-		body.funnel_settings = body.settings;
-		delete body.settings;
-	}
 	if (!Array.isArray(body.sequences)) {
 		throw new NodeOperationError(this.getNode(), "'Steps (JSON)' has no 'sequences' list", {
 			itemIndex: itemIndex(this),

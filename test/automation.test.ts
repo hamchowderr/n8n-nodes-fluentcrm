@@ -54,12 +54,12 @@ describe('jsonParameter', () => {
 });
 
 describe('saveStepsBody', () => {
-	it('moves settings to funnel_settings, which FluentCRM reads', async () => {
+	it('sends the JSON unchanged, without renaming keys', async () => {
 		const ctx = context({
 			stepsJson: JSON.stringify({ sequences: [], settings: { lists: ['6'] }, status: 'draft' }),
 		});
 		const out = await saveStepsBody.call(ctx, { url: '/funnels/3/sequences' });
-		expect(out.body).toEqual({ sequences: [], funnel_settings: { lists: ['6'] }, status: 'draft' });
+		expect(out.body).toEqual({ sequences: [], settings: { lists: ['6'] }, status: 'draft' });
 	});
 
 	it('keeps funnel_settings when given', async () => {
