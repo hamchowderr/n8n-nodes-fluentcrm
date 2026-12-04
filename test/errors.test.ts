@@ -1,6 +1,10 @@
 import type { INode } from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
-import { failureInSuccess, fluentApiError, validationMessages } from '../nodes/Fluentcrm/shared/errors';
+import {
+	failureInSuccess,
+	fluentApiError,
+	validationMessages,
+} from '../nodes/Fluentcrm/shared/errors';
 
 const node: INode = {
 	id: 'node-1',
@@ -21,6 +25,16 @@ describe('fluentApiError', () => {
 	it('maps a missing Pro route to the Pro message', () => {
 		const error = fluentApiError(node, 404, { code: 'rest_no_route' }, { pro: true });
 		expect(error.message).toContain('FluentCRM Pro');
+	});
+
+	it('adds the operation hint to a 422 description', () => {
+		const error = fluentApiError(
+			node,
+			422,
+			{ message: 'Event tracking is disabled' },
+			{ hint: 'Turn on event tracking.' },
+		);
+		expect(error.description).toContain('Turn on event tracking.');
 	});
 
 	it('hides the framework not-found text', () => {
@@ -59,9 +73,9 @@ describe('fluentApiError', () => {
 
 describe('validationMessages', () => {
 	it('flattens field → rule → message', () => {
-		expect(
-			validationMessages({ errors: { title: { required: 'Title is required' } } }),
-		).toEqual(['title: Title is required']);
+		expect(validationMessages({ errors: { title: { required: 'Title is required' } } })).toEqual([
+			'title: Title is required',
+		]);
 	});
 });
 

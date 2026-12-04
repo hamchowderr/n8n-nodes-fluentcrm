@@ -862,3 +862,14 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
 6. The current n8n declarative pagination syntax, and the request-builder approach for `?rest_route=` mode. Check these against the current n8n node-building docs before writing code. Per the workflow, fetch the docs and present the method list and a minimal example before implementing.
 7. Pro route behaviour was taken from [DOCS] only. The current Pro source was not available.
 8. Read the current n8n credential docs before writing the credential. The FluentCRM side is settled: Basic auth with a WP app password.
+9. Item 6 is settled (2026-12-02): pagination is a `paginateAll` function on `routing.operations.pagination`; the credential's `authenticate` function builds both URL styles. Both were run through n8n-core 3.4.1's `RoutingNode` against a mock server, not yet against a live site.
+10. Added during the first build (2026-12-02), each to check on a live site with `npm run dev`:
+    - `custom_values` inside `contacts[0]` on `POST /subscribers/bulk-add-update` (Create or Update). The OpenAPI body doesn't list it.
+    - What `bulk-add-update` returns for an existing contact that didn't change: the node reports `action: unchanged` when it is in neither `created` nor `updated` and `invalids` is empty.
+    - That `POST /subscribers/sync-segments` returns full contact records under `subscribers`.
+    - Whether `per_page` above 100 is capped on `/subscribers` (Get Many sends the 'Limit' as `per_page` when 'Return All' is off).
+    - Array query values are sent as `statuses[0]=subscribed` (n8n's default), which PHP reads the same as `statuses[]=`.
+    - Send Email sends `campaign.settings: {}` and `design_template: simple`, copied from the API reference example. Check the email arrives with that shape, or read the real values from `GET /subscribers/{id}/emails/template-mock`.
+    - SMS Status values for Set Property: the node takes free text because the allowed values aren't documented.
+    - The exact 422 body for Track Event with event tracking off (the reference shows `error_code` but no example). The node adds a hint naming the setting to any 422 from that route.
+    - `GET /subscribers/search-contacts` returns `contacts` keyed by ID; check whether a PHP list comes back as an array when the keys are sequential. The node handles both.

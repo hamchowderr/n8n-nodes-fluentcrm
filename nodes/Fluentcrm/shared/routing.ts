@@ -17,7 +17,7 @@ import type {
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { pathSegment } from './connection';
 import { failureInSuccess, fluentApiError } from './errors';
-import { fluentApiRequest, getPath } from './transport';
+import { fluentApiRequest, getPath, recordsAt } from './transport';
 
 /**
  * Declarative routing helpers. Every operation's routing is built with
@@ -38,6 +38,13 @@ export interface OperationSpec {
 	rootProperty?: string;
 	/** Replace the response with `{ deleted: true }`. */
 	deleted?: boolean;
+	/**
+	 * Parameter (path) whose value 'returnNothing' turns a not-found answer
+	 * (404 or 422, not a missing route) into no output items instead of an error.
+	 */
+	notFoundParameter?: string;
+	/** Extra advice added to the description of a 400 or 422 answer, e.g. a setting the route needs. */
+	hint?: string;
 	/** Fields kept when the 'Simplify' parameter is on. */
 	simplifyFields?: string[];
 	/** Extra preSend steps, run after path parameters are resolved. */
@@ -227,7 +234,9 @@ export function refetch(getPathTemplate: string, rootProperty = ''): PostReceive
 }
 
 /** postReceive factory: maps any non-2xx response, or a failure inside a 200, to a clear error. */
-export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>): PostReceiveAction {
+export function checkResponse(
+	spec: Pick<OperationSpec, 'pro' | 'rootProperty' | 'notFoundParameter' | 'hint'>,
+): PostReceiveAction {
 	const expectKey = spec.rootProperty ? spec.rootProperty.split('.')[0] : undefined;
 	return async function (
 		this: IExecuteSingleFunctions,
@@ -235,10 +244,19 @@ export function checkResponse(spec: Pick<OperationSpec, 'pro' | 'rootProperty'>)
 		response: IN8nHttpFullResponse,
 	): Promise<INodeExecutionData[]> {
 		const itemIndex = itemIndexOf(this);
+		if (
+			spec.notFoundParameter &&
+			(response.statusCode === 404 || response.statusCode === 422) &&
+			(response.body as IDataObject | undefined)?.code !== 'rest_no_route' &&
+			this.getNodeParameter(spec.notFoundParameter, 'error') === 'returnNothing'
+		) {
+			return [];
+		}
 		if (response.statusCode >= 300) {
 			throw fluentApiError(this.getNode(), response.statusCode, response.body, {
 				pro: spec.pro,
 				itemIndex,
+				hint: spec.hint,
 			});
 		}
 		const failure = failureInSuccess(response.body, expectKey);
@@ -261,6 +279,10 @@ export function unwrap(path: string): PostReceiveAction {
 	): Promise<INodeExecutionData[]> {
 		const value = getPath(items[0]?.json, path);
 		if (Array.isArray(value)) return value.map((json) => ({ json: json as IDataObject }));
+		// A paginator object: its records are in `data`.
+		if (value && typeof value === 'object' && Array.isArray((value as IDataObject).data)) {
+			return recordsAt(items[0]?.json, path).map((json) => ({ json }));
+		}
 		if (value && typeof value === 'object') return [{ json: value as IDataObject }];
 		return [];
 	};
