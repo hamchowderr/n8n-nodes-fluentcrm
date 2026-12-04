@@ -12,7 +12,6 @@ import {
 	idListBody,
 	keepCurrentValue,
 	operationRouting,
-	refetch,
 } from '../../shared/routing';
 
 /** preSend factory for Bulk Create: `{ tags|lists: [{ title, slug }] }`, skipping empty rows. */
@@ -137,8 +136,11 @@ function segmentResource(kind: 'tag' | 'list'): {
 				routing: operationRouting({
 					method: 'PUT',
 					path: getPath,
+					// FluentCRM requires 'title' and clears an omitted 'description'; an omitted tag
+					// slug is rebuilt from the title. Send the current values for fields left unset.
 					preSend: [keepCurrentValue(getPath, getRoot, '', ['title', 'slug', 'description'])],
-					postReceive: [refetch(getPath, getRoot)],
+					// The answer holds the saved record under 'lists', for tags too (live, 3.3.5).
+					rootProperty: 'lists',
 				}),
 			},
 		],

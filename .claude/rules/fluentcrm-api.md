@@ -18,7 +18,7 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - `GET /lists` returns `{ lists: [...], pagination }`, not a paginator; tags still use `tags.data` (live, 3.3.5, 2026-12-02).
   - Companies off: company routes answer 403, not 404 (live and source, 3.3.5, 2026-12-02).
   - Tag and list changes don't touch a contact's `updated_at` (live, 3.3.5, 2026-12-02).
-  - `PUT /tags/{id}` and `PUT /lists/{id}` clear `description` and rebuild `slug` from the title when the body leaves them out: send the current values (n8n test on the lab, 3.3.5, 2026-12-04).
+  - `PUT /tags/{id}` and `PUT /lists/{id}` clear an omitted `description`. An omitted tag `slug` is rebuilt from the title; an omitted list `slug` is kept. Both answer with the saved record under `lists` (docs say `lists: 0`). The node sends the current values for unset fields and outputs that record (live, 3.3.5, 2026-12-04).
   - Company bulk category/type: `do-bulk-action` with `change_company_category` / `change_company_type`, value in `new_status`; choices from `/reports/ajax-options?option_key=company_industries|company_types` (source and live, 3.3.5, 2026-12-03).
   - Custom field definitions (contacts and companies) store `field_key` (UI key, e.g. `single-select`) and `type` (`select-one`); company fields use `slug` like contacts. `update_group_name` matches `old_name` against each field's `group` (live, 3.3.5, 2026-12-04).
   - `PUT /templates/{id}` resets `email_subject` to "Email template created at …" when the body leaves it out: send the full current template. Templates are WP posts: list items use `ID`, `GET /templates/{id}` has no ID. Bulk delete is `do-bulk-action` with `action_name: delete_templates` (live, 3.3.5, 2026-12-04).
