@@ -42,6 +42,7 @@ function makeSearch(
 	label: (record: IDataObject) => string,
 	extraQs: IDataObject = {},
 	extras: RequestExtras = {},
+	searchKey = 'search',
 ) {
 	return async function (
 		this: ILoadOptionsFunctions,
@@ -50,7 +51,7 @@ function makeSearch(
 	): Promise<INodeListSearchResult> {
 		const page = paginationToken ? Number(paginationToken) : 1;
 		const qs: IDataObject = { ...extraQs, page, per_page: SEARCH_PAGE_SIZE };
-		if (filter) qs.search = filter;
+		if (filter) qs[searchKey] = filter;
 		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, extras);
 		const list = recordsAt(response, dataPath);
 		const results: INodeListSearchItems[] = list.map((record) => ({
@@ -108,6 +109,14 @@ export const listSearch = {
 	}),
 	searchSequenceEmails,
 	searchTemplates: makeSearch('/templates', 'templates.data', (r) => String(r.post_title)),
+	searchCampaigns: makeSearch(
+		'/campaigns',
+		'campaigns.data',
+		(r) => String(r.title),
+		{},
+		{},
+		'searchBy',
+	),
 };
 
 async function allOptions(

@@ -1,5 +1,6 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 import { listSearch, loadOptions } from './listSearch';
+import { campaignFields, campaignOperations } from './resources/campaign';
 import { companyFieldsDescription, companyOperations } from './resources/company';
 import { companyNoteFields, companyNoteOperations } from './resources/companyNote';
 import { contactFieldsDescription, contactOperations } from './resources/contact';
@@ -18,7 +19,7 @@ export class Fluentcrm implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Manage contacts, tags, lists, companies, custom fields and email templates in FluentCRM',
+		description: 'Manage contacts, tags, lists, companies, campaigns and templates in FluentCRM',
 		defaults: {
 			name: 'FluentCRM',
 		},
@@ -42,6 +43,7 @@ export class Fluentcrm implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Campaign', value: 'campaign' },
 					{ name: 'Company', value: 'company' },
 					{ name: 'Company Note', value: 'companyNote' },
 					{ name: 'Contact', value: 'contact' },
@@ -75,6 +77,8 @@ export class Fluentcrm implements INodeType {
 			...customFieldFields,
 			templateOperations,
 			...templateFields,
+			campaignOperations,
+			...campaignFields,
 		],
 	};
 

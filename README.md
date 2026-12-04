@@ -23,11 +23,12 @@
 
 Drop the **FluentCRM** node into a workflow and pick a resource and an operation:
 
-> _"Add everyone who fills in the Typeform to the Newsletter list."_ · _"Tag a contact `Customer` when Stripe takes a payment."_ · _"Start the onboarding sequence for new signups."_ · _"Post a Slack message when a contact unsubscribes."_
+> _"Add everyone who fills in the Typeform to the Newsletter list."_ · _"Send the monthly newsletter to everyone tagged `Customer`."_ · _"Tag a contact `Customer` when Stripe takes a payment."_ · _"Start the onboarding sequence for new signups."_ · _"Post a Slack message when a contact unsubscribes."_
 
 - **Contacts**: create, create or update by email, get, search, tag, add to lists, set custom fields, send a one-off email, track events.
 - **Companies**: create, update, link contacts, bulk update category or type, keep notes.
 - **Tags and lists**: full create, update, delete and bulk actions.
+- **Campaigns**: create and send email campaigns to lists and tags, schedule them, send a test, and read the stats.
 - **Email templates**: create, copy and edit templates, and list the smart codes they can use.
 - **Custom fields**: add, change, remove and regroup contact and company custom fields.
 - **Email sequences and sequence emails** (FluentCRM Pro): build sequences, add or remove contacts, edit each email.
@@ -131,6 +132,7 @@ On a self-hosted n8n: **Settings > Community Nodes > Install**, then enter `n8n-
 | Sequence Email (FluentCRM Pro) | Create, Delete, Duplicate, Get, Get Many, Update (subject, body, preheader, wait time)                                                                                                                           |
 | Custom Field                   | Create, Delete, Get Many, Rename Group, Update (for contacts or companies)                                                                                                                                       |
 | Template                       | Create, Bulk Delete, Delete, Duplicate, Get, Get Many, Get Smart Codes, Update                                                                                                                                   |
+| Campaign                       | Create, Create and Send, Bulk Delete, Delete, Duplicate, Estimate Recipients, Get, Get Emails, Get Many, Get Stats, Pause, Preview HTML, Resume, Schedule, Send Test, Set Recipients, Unschedule, Update         |
 
 **FluentCRM Trigger** (polling)
 
@@ -197,13 +199,15 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Set Property** changes one field (status, contact type, photo, company or SMS status) on several contacts at once.
 - **Add Contacts** on an email sequence starts it for everyone in the lists and tags you pick, minus any you exclude. Contacts already in the sequence are skipped.
 - **Custom Field** Create, Update and Delete keep every other field. FluentCRM saves all custom fields at once, so the node reads the current fields first. Deleting a field removes its definition, not the values stored on records.
-- **Update** for a tag, list, company, email sequence or template changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
+- **Create and Send** for a campaign creates it, sets its subject, body and recipients, and sends it now or schedules it. If a step fails, the message says which one, and the draft stays in FluentCRM. Schedule times are in the WordPress site's time zone.
+- Campaigns go only to subscribed contacts. **Set Recipients** fails if no subscribed contact matches the lists and tags.
+- **Update** for a tag, list, company, email sequence, template or campaign changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ---
 
 ## 🗺️ Roadmap
 
-- 📣 **Campaigns and automations**: create and send campaigns, add contacts to automations.
+- 🤖 **Automations**: list automations, add and move contacts through them.
 - 🧾 **Reports**: read FluentCRM's reports.
 - 🪝 **Webhook trigger** for FluentCRM Pro, alongside the polling trigger.
 - 👥 **More contact operations**: bulk actions and contact history.
