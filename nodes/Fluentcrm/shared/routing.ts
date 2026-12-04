@@ -208,29 +208,36 @@ export const resolvePathParameters: PreSendAction = async function (
 };
 
 /**
- * preSend factory: FluentCRM requires `key` on some updates (a tag's title, a
- * company's name). When the user left it out, the current value is read first
- * so that the update only changes what the user set.
+ * preSend factory: some FluentCRM updates overwrite fields the request leaves
+ * out (a tag's description is cleared, its slug rebuilt from the title), and
+ * some require a field (a company's name). Each of `keys` the user didn't set
+ * is read from the current record first, so the update only changes what the
+ * user set. One GET covers all keys.
  */
 export function keepCurrentValue(
 	getPathTemplate: string,
 	rootProperty: string,
 	bodyPath: string,
-	key: string,
+	keys: string | string[],
 ): PreSendAction {
+	const wanted = Array.isArray(keys) ? keys : [keys];
 	return async function (
 		this: IExecuteSingleFunctions,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
 		const body = { ...((requestOptions.body as IDataObject) ?? {}) };
 		const target = (bodyPath ? ((body[bodyPath] as IDataObject) ?? {}) : body) as IDataObject;
-		if (target[key] !== undefined && target[key] !== '') return requestOptions;
+		const missing = wanted.filter((key) => target[key] === undefined || target[key] === '');
+		if (missing.length === 0) return requestOptions;
 		const { url, qs } = await resolvePath.call(this, getPathTemplate);
 		const response = await fluentApiRequest.call(this, 'GET', url, qs, undefined, {
 			itemIndex: itemIndexOf(this),
 		});
-		const record = getPath(response, rootProperty) as IDataObject | undefined;
-		const next = { ...target, [key]: record?.[key] };
+		const record = (getPath(response, rootProperty) as IDataObject | undefined) ?? {};
+		const next = { ...target };
+		for (const key of missing) {
+			if (record[key] !== undefined && record[key] !== null) next[key] = record[key];
+		}
 		return { ...requestOptions, body: bodyPath ? { ...body, [bodyPath]: next } : next };
 	};
 }
