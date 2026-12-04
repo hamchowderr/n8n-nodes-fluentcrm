@@ -103,3 +103,21 @@ describe('company choices', () => {
 		expect(qsOf(request.mock.calls[0])).toEqual({ option_key: 'company_industries' });
 	});
 });
+
+describe('company dropdowns with the Companies module off', () => {
+	it('say the module may be off on a 403', async () => {
+		const request = vi.fn().mockResolvedValueOnce({
+			statusCode: 403,
+			body: { code: 'rest_forbidden', message: 'Sorry, you are not allowed to do that.' },
+		});
+		const partial: Partial<ILoadOptionsFunctions> = {
+			getNode: () => node,
+			helpers: {
+				httpRequestWithAuthentication: request,
+			} as unknown as ILoadOptionsFunctions['helpers'],
+		};
+		await expect(
+			listSearch.searchCompanies.call(partial as ILoadOptionsFunctions),
+		).rejects.toMatchObject({ description: expect.stringMatching(/Experimental Features/) });
+	});
+});

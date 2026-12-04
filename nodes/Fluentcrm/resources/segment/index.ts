@@ -137,7 +137,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 				routing: operationRouting({
 					method: 'PUT',
 					path: getPath,
-					preSend: [keepCurrentValue(getPath, getRoot, '', 'title')],
+					preSend: [keepCurrentValue(getPath, getRoot, '', ['title', 'slug', 'description'])],
 					postReceive: [refetch(getPath, getRoot)],
 				}),
 			},
