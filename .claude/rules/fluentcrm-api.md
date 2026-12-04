@@ -20,6 +20,7 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - `PUT /tags/{id}` and `PUT /lists/{id}` clear `description` and rebuild `slug` from the title when the body leaves them out: send the current values (n8n test on the lab, 3.3.5, 2026-12-04).
   - Company bulk category/type: `do-bulk-action` with `change_company_category` / `change_company_type`, value in `new_status`; choices from `/reports/ajax-options?option_key=company_industries|company_types` (source and live, 3.3.5, 2026-12-03).
   - Custom field definitions (contacts and companies) store `field_key` (UI key, e.g. `single-select`) and `type` (`select-one`); company fields use `slug` like contacts. `update_group_name` matches `old_name` against each field's `group` (live, 3.3.5, 2026-12-04).
+  - `PUT /templates/{id}` resets `email_subject` to "Email template created at …" when the body leaves it out: send the full current template. Templates are WP posts: list items use `ID`, `GET /templates/{id}` has no ID. Bulk delete is `do-bulk-action` with `action_name: delete_templates` (live, 3.3.5, 2026-12-04).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 
 - Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
