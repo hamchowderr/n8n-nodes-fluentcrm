@@ -255,3 +255,21 @@ describe('paginateAll', () => {
 		});
 	});
 });
+
+describe('keepCurrentValue with several keys', () => {
+	it('fills every missing key from one read, and keeps what the user set', async () => {
+		const { ctx, request } = context({ tagId: rl('id', '4') }, [
+			{
+				statusCode: 200,
+				body: { tag: { id: 4, title: 'VIP', slug: 'vip', description: 'Top buyers' } },
+			},
+		]);
+		const out = await keepCurrentValue('/tags/{tagId}', 'tag', '', [
+			'title',
+			'slug',
+			'description',
+		]).call(ctx, { url: '/tags/4', body: { title: 'VIP Gold' } });
+		expect(out.body).toEqual({ title: 'VIP Gold', slug: 'vip', description: 'Top buyers' });
+		expect(request).toHaveBeenCalledOnce();
+	});
+});

@@ -105,10 +105,14 @@ export async function contactIdFromEmail(
 			});
 		}
 	}
-	throw new NodeOperationError(this.getNode(), `No contact has the email '${trimmed}' in 'Contact'`, {
-		description: 'Check the email address, or create the contact first.',
-		itemIndex,
-	});
+	throw new NodeOperationError(
+		this.getNode(),
+		`No contact has the email '${trimmed}' in 'Contact'`,
+		{
+			description: 'Check the email address, or create the contact first.',
+			itemIndex,
+		},
+	);
 }
 
 /**
@@ -125,7 +129,9 @@ export async function resolveIdParameter(
 		| number
 		| undefined;
 	const isLocator = typeof raw === 'object' && raw !== null;
-	let value: unknown = isLocator ? this.getNodeParameter(name, undefined, { extractValue: true }) : raw;
+	let value: unknown = isLocator
+		? this.getNodeParameter(name, undefined, { extractValue: true })
+		: raw;
 	if (isLocator && (raw as ResourceLocatorValue).mode === 'email') {
 		value = await contactIdFromEmail.call(this, String(value ?? ''));
 	}
@@ -191,29 +197,36 @@ export const resolvePathParameters: PreSendAction = async function (
 };
 
 /**
- * preSend factory: FluentCRM requires `key` on some updates (a tag's title, a
- * company's name). When the user left it out, the current value is read first
- * so that the update only changes what the user set.
+ * preSend factory: some FluentCRM updates overwrite fields the request leaves
+ * out (a tag's description is cleared, its slug rebuilt from the title), and
+ * some require a field (a company's name). Each of `keys` the user didn't set
+ * is read from the current record first, so the update only changes what the
+ * user set. One GET covers all keys.
  */
 export function keepCurrentValue(
 	getPathTemplate: string,
 	rootProperty: string,
 	bodyPath: string,
-	key: string,
+	keys: string | string[],
 ): PreSendAction {
+	const wanted = Array.isArray(keys) ? keys : [keys];
 	return async function (
 		this: IExecuteSingleFunctions,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
 		const body = { ...((requestOptions.body as IDataObject) ?? {}) };
 		const target = (bodyPath ? ((body[bodyPath] as IDataObject) ?? {}) : body) as IDataObject;
-		if (target[key] !== undefined && target[key] !== '') return requestOptions;
+		const missing = wanted.filter((key) => target[key] === undefined || target[key] === '');
+		if (missing.length === 0) return requestOptions;
 		const { url, qs } = await resolvePath.call(this, getPathTemplate);
 		const response = await fluentApiRequest.call(this, 'GET', url, qs, undefined, {
 			itemIndex: itemIndexOf(this),
 		});
-		const record = getPath(response, rootProperty) as IDataObject | undefined;
-		const next = { ...target, [key]: record?.[key] };
+		const record = (getPath(response, rootProperty) as IDataObject | undefined) ?? {};
+		const next = { ...target };
+		for (const key of missing) {
+			if (record[key] !== undefined && record[key] !== null) next[key] = record[key];
+		}
 		return { ...requestOptions, body: bodyPath ? { ...body, [bodyPath]: next } : next };
 	};
 }
@@ -400,6 +413,55 @@ export function addToBody(values: IDataObject): PreSendAction {
 		this: IExecuteSingleFunctions,
 		requestOptions: IHttpRequestOptions,
 	): Promise<IHttpRequestOptions> {
-		return { ...requestOptions, body: { ...((requestOptions.body as IDataObject) ?? {}), ...values } };
+		return {
+			...requestOptions,
+			body: { ...((requestOptions.body as IDataObject) ?? {}), ...values },
+		};
+	};
+}
+
+/** Reads an ID-list parameter: a comma-separated string or an array from an expression. */
+function idList(this: IExecuteSingleFunctions, name: string, label: string): number[] {
+	const raw = this.getNodeParameter(name, '') as string | Array<string | number>;
+	const parts = Array.isArray(raw) ? raw.map(String) : String(raw).split(',');
+	const ids = parts.map((part) => part.trim()).filter((part) => part !== '');
+	const bad = ids.find((id) => !/^[0-9]+$/.test(id));
+	if (ids.length === 0 || bad !== undefined) {
+		throw new NodeOperationError(
+			this.getNode(),
+			bad === undefined ? `'${label}' is empty` : `'${bad}' in '${label}' isn't an ID`,
+			{
+				description: 'Enter IDs separated by commas, e.g. 12, 15, 40.',
+				itemIndex: itemIndexOf(this),
+			},
+		);
+	}
+	return ids.map(Number);
+}
+
+/** preSend factory: sends the IDs in parameter `name` as `{ [bodyKey]: [ids] }`. */
+export function idListBody(name: string, label: string, bodyKey: string): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const ids = idList.call(this, name, label);
+		return {
+			...requestOptions,
+			body: { ...((requestOptions.body as IDataObject) ?? {}), [bodyKey]: ids },
+		};
+	};
+}
+
+/** postReceive factory for bulk deletes: `{ deleted: true, count }`. */
+export function deletedCount(name: string): PostReceiveAction {
+	return async function (this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
+		const raw = this.getNodeParameter(name, '') as string | unknown[];
+		const count = Array.isArray(raw)
+			? raw.length
+			: String(raw)
+					.split(',')
+					.filter((part) => part.trim() !== '').length;
+		return [{ json: { deleted: true, count } }];
 	};
 }
