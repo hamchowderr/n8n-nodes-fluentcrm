@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "fluentcrm",
+  "project_id": "5a406d88-09ca-464a-a62f-e15431b9e3b9"
+}

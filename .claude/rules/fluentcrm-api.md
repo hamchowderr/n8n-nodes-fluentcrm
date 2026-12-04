@@ -1,0 +1,18 @@
+---
+paths: ["nodes/**", "credentials/**", "test/**", "docs/research/**"]
+---
+# FluentCRM API facts
+
+The facts every request has to respect. Full detail and sources: `docs/research/`. Add each newly verified quirk to the list below, with the date and how it was verified.
+
+- Docs: https://developers.fluentcrm.com/rest-api (the old rest-api.fluentcrm.com site is unmaintained). Free routes verified against the plugin's `app/Http/Routes/api.php` (3.2.5).
+- Auth: WordPress application password over HTTP Basic, against `{site}/wp-json/fluent-crm/v2`. The username is the WP login, not the email. On free FluentCRM the user must be an Administrator. Plain-permalink sites need `?rest_route=`. The namespace can be changed by `FLUENTCRM_REST_NAMESPACE`. Credential test: `GET /reports/ping`.
+- Pagination: `page` + `per_page` in the query string (a JSON body `per_page` is ignored). Each resource wraps its list in a differently named key.
+- Errors: 422 with a field → rule → message map; "not found" is often a 422; a few failures arrive inside a 200. No rate limits of its own.
+- Verified quirks (add each one as it is found, with the date and how it was verified):
+  - Contact upsert: use `POST /subscribers/bulk-add-update` with one contact. The single-create force-update path sends a double opt-in email regardless of `double_optin` (research, 2026-10-09).
+  - `PUT /custom-fields/contacts` replaces every field definition: read, merge, write (research, 2026-10-09).
+  - `sync-segments` matches by slug unless `find_by=id` (research, 2026-10-09).
+- Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
+
+- Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
