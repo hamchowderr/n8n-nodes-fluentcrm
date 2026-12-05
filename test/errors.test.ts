@@ -27,6 +27,17 @@ describe('fluentApiError', () => {
 		expect(error.message).toContain('FluentCRM Pro');
 	});
 
+	it('adds the operation hint to a 500', () => {
+		const error = fluentApiError(
+			node,
+			500,
+			{ code: 'plugin_exception' },
+			{ hint: 'Abandoned cart tracking must be on.' },
+		);
+		expect(error.message).toContain('HTTP 500');
+		expect(error.description).toContain('Abandoned cart tracking must be on.');
+	});
+
 	it('points a 403 on a module route at the module setting', () => {
 		const error = fluentApiError(node, 403, { code: 'rest_forbidden' }, { module: 'Companies' });
 		expect(error.message).toBe('FluentCRM refused the companies request');
