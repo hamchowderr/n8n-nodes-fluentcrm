@@ -7,10 +7,13 @@ import { companyNoteFields, companyNoteOperations } from './resources/companyNot
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
 import { customFieldFields, customFieldOperations } from './resources/customField';
+import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
+import { labelFields, labelOperations } from './resources/label';
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
 import { templateFields, templateOperations } from './resources/template';
+import { webhookFields, webhookOperations } from './resources/webhook';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -51,11 +54,14 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
 					{ name: 'Custom Field', value: 'customField' },
+					{ name: 'Email Pattern', value: 'emailPattern' },
 					{ name: 'Email Sequence', value: 'sequence' },
+					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Template', value: 'template' },
+					{ name: 'Webhook', value: 'webhook' },
 				],
 				default: 'contact',
 			},
@@ -83,6 +89,12 @@ export class Fluentcrm implements INodeType {
 			...campaignFields,
 			automationOperations,
 			...automationFields,
+			labelOperations,
+			...labelFields,
+			webhookOperations,
+			...webhookFields,
+			emailPatternOperations,
+			...emailPatternFields,
 		],
 	};
 

@@ -135,6 +135,9 @@ On a self-hosted n8n: **Settings > Community Nodes > Install**, then enter `n8n-
 | Template                       | Create, Bulk Delete, Delete, Duplicate, Get, Get Many, Get Smart Codes, Update                                                                                                                                                       |
 | Campaign                       | Create, Create and Send, Bulk Delete, Delete, Duplicate, Estimate Recipients, Get, Get Emails, Get Many, Get Stats, Pause, Preview HTML, Resume, Schedule, Send Test, Set Recipients, Unschedule, Update                             |
 | Automation                     | Create, Clone, Delete, Get, Get Many, Import, Save Steps, Set Status, Update Title, Change Trigger, Get Triggers, Get Report, Get Email Reports, Get Contacts, Get for Contact, Set Contact Status, Advance Contact, Remove Contacts |
+| Label                          | Create, Delete, Get Many, Update                                                                                                                                                                                                     |
+| Webhook (incoming)             | Create, Delete, Get Many, Update                                                                                                                                                                                                     |
+| Email Pattern                  | Create, Bulk Delete, Delete, Get, Get Many, Update, Get Categories, Create Category, Delete Category                                                                                                                                 |
 
 **FluentCRM Trigger** (polling)
 
@@ -204,7 +207,8 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Create and Send** for a campaign creates it, sets its subject, body and recipients, and sends it now or schedules it. If a step fails, the message says which one, and the draft stays in FluentCRM. Schedule times are in the WordPress site's time zone.
 - **Save Steps** for an automation takes the steps, trigger settings and status as JSON and replaces the current steps. Contacts enter an automation through its trigger; FluentCRM has no call to add one directly.
 - Campaigns go only to subscribed contacts. **Set Recipients** fails if no subscribed contact matches the lists and tags.
-- **Update** for a tag, list, company, email sequence, template or campaign changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
+- **Webhook** is FluentCRM's incoming webhook: Create returns a URL that creates or updates a contact when data is posted to it. It does not notify n8n of anything.
+- **Update** for a tag, list, label, webhook, company, email sequence, template, email pattern or campaign changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ---
 
