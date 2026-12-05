@@ -8,8 +8,13 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 import { contactLocator, locator } from '../../shared/descriptions';
 import {
+	deletedCount,
 	getManyFields,
 	idList,
+	idListBody,
+	addToBody,
+	labelIdsBody,
+	markSuccess,
 	keepCurrentValue,
 	operationRouting,
 	refetch,
@@ -112,7 +117,8 @@ export function jsonParameter(value: unknown, label: string): IDataObject {
 	if (value && typeof value === 'object') return value as IDataObject;
 	try {
 		const parsed: unknown = JSON.parse(String(value ?? ''));
-		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as IDataObject;
+		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+			return parsed as IDataObject;
 	} catch {
 		// Reported below.
 	}
@@ -162,10 +168,10 @@ export const removeContactsQuery: PreSendAction = async function (requestOptions
 };
 
 /** postReceive for Remove Contacts. */
-export async function removedCount(
-	this: IExecuteSingleFunctions,
-): Promise<INodeExecutionData[]> {
-	return [{ json: { removed: true, count: idList.call(this, 'contactIds', 'Contact IDs').length } }];
+export async function removedCount(this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
+	return [
+		{ json: { removed: true, count: idList.call(this, 'contactIds', 'Contact IDs').length } },
+	];
 }
 
 /** postReceive for Get Triggers: one item per trigger, with its key in `name`. */
@@ -216,6 +222,18 @@ export const automationOperations: INodeProperties = {
 	displayOptions: { show: { resource: ['automation'] } },
 	options: [
 		{
+			name: 'Add Labels',
+			value: 'addLabels',
+			action: 'Add labels to automation',
+			description: 'Add labels to an automation. Its other labels stay.',
+			routing: operationRouting({
+				method: 'PUT',
+				path: '/funnels/{automationId}/update-labels',
+				preSend: [labelIdsBody('label_ids', { action: 'attach' })],
+				postReceive: [markSuccess],
+			}),
+		},
+		{
 			name: 'Advance Contact',
 			value: 'advanceContact',
 			action: 'Advance contact in automation',
@@ -225,6 +243,21 @@ export const automationOperations: INodeProperties = {
 				path: '/funnels/{automationId}/subscribers/{contactId}/advance',
 				preSend: [advanceBody],
 				postReceive: [contactProgress],
+			}),
+		},
+		{
+			name: 'Bulk Delete',
+			value: 'bulkDelete',
+			action: 'Bulk delete automations',
+			description: 'Permanently remove several automations and their reports by ID',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/funnels/do-bulk-action',
+				preSend: [
+					addToBody({ action_name: 'delete_funnels' }),
+					idListBody('automationIds', 'Automation IDs', 'funnel_ids'),
+				],
+				postReceive: [deletedCount('automationIds')],
 			}),
 		},
 		{
@@ -281,6 +314,28 @@ export const automationOperations: INodeProperties = {
 				path: byId,
 				rootProperty: 'funnel',
 				simplifyFields: AUTOMATION_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Get Activities',
+			value: 'getActivities',
+			action: 'Get automation activities',
+			description: "List contacts' progress across all automations, newest first",
+			routing: operationRouting({
+				method: 'GET',
+				path: '/funnels/all-activities',
+				rootProperty: 'activities.data',
+			}),
+		},
+		{
+			name: 'Get Contact Progress',
+			value: 'getContactProgress',
+			action: 'Get contact progress in automation',
+			description: 'Get where one contact is in an automation and what happens next',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/funnels/{automationId}/subscribers/{contactId}',
+				rootProperty: 'funnel_subscriber',
 			}),
 		},
 		{
@@ -378,6 +433,18 @@ export const automationOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Remove Labels',
+			value: 'removeLabels',
+			action: 'Remove labels from automation',
+			description: 'Take labels off an automation',
+			routing: operationRouting({
+				method: 'PUT',
+				path: '/funnels/{automationId}/update-labels',
+				preSend: [labelIdsBody('label_ids', { action: 'detach' })],
+				postReceive: [markSuccess],
+			}),
+		},
+		{
 			name: 'Save Steps',
 			value: 'saveSteps',
 			action: 'Save automation steps',
@@ -445,15 +512,18 @@ export const automationFields: INodeProperties[] = [
 		...automationLocator,
 		displayOptions: {
 			show: show([
+				'addLabels',
 				'advanceContact',
 				'changeTrigger',
 				'clone',
 				'delete',
 				'get',
+				'getContactProgress',
 				'getContacts',
 				'getEmailReports',
 				'getReport',
 				'removeContacts',
+				'removeLabels',
 				'saveSteps',
 				'setContactStatus',
 				'setStatus',
@@ -463,7 +533,14 @@ export const automationFields: INodeProperties[] = [
 	},
 	{
 		...contactLocator,
-		displayOptions: { show: show(['advanceContact', 'getContactAutomations', 'setContactStatus']) },
+		displayOptions: {
+			show: show([
+				'advanceContact',
+				'getContactAutomations',
+				'getContactProgress',
+				'setContactStatus',
+			]),
+		},
 	},
 	{
 		displayName: 'Title',
@@ -527,7 +604,7 @@ export const automationFields: INodeProperties[] = [
 	{
 		displayName: 'Status',
 		name: 'contactStatus',
-		description: 'The new status of the contact\'s run through the automation',
+		description: "The new status of the contact's run through the automation",
 		type: 'options',
 		required: true,
 		displayOptions: { show: show(['setContactStatus']) },
@@ -546,7 +623,8 @@ export const automationFields: INodeProperties[] = [
 		required: true,
 		displayOptions: { show: show(['advanceContact']) },
 		default: 0,
-		description: 'The ID of the step to move to. Get it from Get with Simplify off, or from Save Steps.',
+		description:
+			'The ID of the step to move to. Get it from Get with Simplify off, or from Save Steps.',
 	},
 	{
 		displayName: 'Contact IDs',
@@ -657,9 +735,75 @@ export const automationFields: INodeProperties[] = [
 		],
 	},
 	...outputFields(
-		show(['changeTrigger', 'clone', 'create', 'get', 'getAll', 'import', 'setStatus', 'updateTitle']),
+		show([
+			'changeTrigger',
+			'clone',
+			'create',
+			'get',
+			'getAll',
+			'import',
+			'setStatus',
+			'updateTitle',
+		]),
 		AUTOMATION_FIELDS,
 	),
 	...outputFields(show(['getContacts']), [...AUTOMATION_RUN_FIELDS, 'subscriber', 'metrics']),
 	...outputFields(show(['getContactAutomations']), [...AUTOMATION_RUN_FIELDS, 'funnel']),
+
+	{
+		displayName: 'Label Names or IDs',
+		name: 'labelIds',
+		type: 'multiOptions',
+		typeOptions: { loadOptionsMethod: 'getLabels' },
+		required: true,
+		default: [],
+		description:
+			'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: show(['addLabels', 'removeLabels']) },
+	},
+	{
+		displayName: 'Automation IDs',
+		name: 'automationIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 3, 4',
+		description: 'IDs of the automations to delete, separated by commas',
+		displayOptions: { show: show(['bulkDelete']) },
+	},
+	{
+		displayName: 'Filters',
+		name: 'activityFilters',
+		type: 'collection',
+		placeholder: 'Add Filter',
+		default: {},
+		displayOptions: { show: show(['getActivities']) },
+		options: [
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. jane@example.com',
+				description: 'Only return activities for contacts or automations matching this text',
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+			{
+				displayName: 'Status',
+				name: 'status',
+				type: 'options',
+				options: [
+					{ name: 'Active', value: 'active' },
+					{ name: 'Cancelled', value: 'cancelled' },
+					{ name: 'Completed', value: 'completed' },
+					{ name: 'Pending', value: 'pending' },
+					{ name: 'Waiting', value: 'waiting' },
+				],
+				default: 'active',
+				description: 'Only return activities with this status',
+				routing: { send: { type: 'query', property: 'status' } },
+			},
+		],
+	},
+	...getManyFields(show(['getActivities'])),
 ];

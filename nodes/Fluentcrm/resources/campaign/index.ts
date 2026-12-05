@@ -12,6 +12,8 @@ import {
 	getManyFields,
 	idListBody,
 	keepCurrentValue,
+	labelIdsBody,
+	markSuccess,
 	operationRouting,
 	resolveIdParameter,
 	simplify,
@@ -370,12 +372,26 @@ export async function withStats(
 	items: INodeExecutionData[],
 ): Promise<INodeExecutionData[]> {
 	const id = await resolveIdParameter.call(this, 'campaignId');
-	const links = await fluentApiRequest.call(this, 'GET', `/campaigns/${id}/link-report`, {}, undefined, {
-		itemIndex: itemIndex(this),
-	});
-	const status = await fluentApiRequest.call(this, 'GET', `/campaigns/${id}/status`, {}, undefined, {
-		itemIndex: itemIndex(this),
-	});
+	const links = await fluentApiRequest.call(
+		this,
+		'GET',
+		`/campaigns/${id}/link-report`,
+		{},
+		undefined,
+		{
+			itemIndex: itemIndex(this),
+		},
+	);
+	const status = await fluentApiRequest.call(
+		this,
+		'GET',
+		`/campaigns/${id}/status`,
+		{},
+		undefined,
+		{
+			itemIndex: itemIndex(this),
+		},
+	);
 	return [
 		{
 			json: {
@@ -402,6 +418,18 @@ export async function scheduledCampaign(
 const show = (operation: string[]) => ({ resource: ['campaign'], operation });
 const byId = '/campaigns/{campaignId}';
 
+/** preSend for Add Labels: the one campaign as `campaign_ids` (the route is a bulk action). */
+async function campaignIdsBody(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const id = Number(await resolveIdParameter.call(this, 'campaignId'));
+	return {
+		...requestOptions,
+		body: { ...((requestOptions.body as IDataObject) ?? {}), campaign_ids: [id] },
+	};
+}
+
 export const campaignOperations: INodeProperties = {
 	displayName: 'Operation',
 	name: 'operation',
@@ -409,6 +437,18 @@ export const campaignOperations: INodeProperties = {
 	noDataExpression: true,
 	displayOptions: { show: { resource: ['campaign'] } },
 	options: [
+		{
+			name: 'Add Labels',
+			value: 'addLabels',
+			action: 'Add labels to campaign',
+			description: 'Add labels to a campaign. Its other labels stay.',
+			routing: operationRouting({
+				method: 'POST',
+				path: '/campaigns/do-bulk-action',
+				preSend: [campaignIdsBody, labelIdsBody('labels', { action_name: 'apply_labels' })],
+				postReceive: [markSuccess],
+			}),
+		},
 		{
 			name: 'Bulk Delete',
 			value: 'bulkDelete',
@@ -502,6 +542,17 @@ export const campaignOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Link Report',
+			value: 'getLinkReport',
+			action: 'Get campaign link report',
+			description: 'List the links in a campaign with total and unique clicks',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/campaigns/{campaignId}/link-report',
+				rootProperty: 'links',
+			}),
+		},
+		{
 			name: 'Get Many',
 			value: 'getAll',
 			action: 'Get many campaigns',
@@ -514,6 +565,27 @@ export const campaignOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Revenue',
+			value: 'getRevenue',
+			action: 'Get campaign revenue',
+			description: 'List the orders a campaign brought in. Needs a supported store plugin.',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/campaigns/{campaignId}/revenues',
+				rootProperty: 'orders',
+			}),
+		},
+		{
+			name: 'Get Share URL',
+			value: 'getShareUrl',
+			action: 'Get campaign share URL',
+			description: 'Get the public web link to view a campaign email',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/campaigns/{campaignId}/share-url',
+			}),
+		},
+		{
 			name: 'Get Stats',
 			value: 'getStats',
 			action: 'Get campaign stats',
@@ -522,6 +594,17 @@ export const campaignOperations: INodeProperties = {
 				method: 'GET',
 				path: '/campaigns/{campaignId}/overview_stats',
 				postReceive: [withStats],
+			}),
+		},
+		{
+			name: 'Get Unsubscribes',
+			value: 'getUnsubscribes',
+			action: 'Get campaign unsubscribes',
+			description: 'List the contacts who unsubscribed from a campaign',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/campaigns/{campaignId}/unsubscribers',
+				rootProperty: 'unsubscribes.data',
 			}),
 		},
 		{
@@ -545,6 +628,18 @@ export const campaignOperations: INodeProperties = {
 				method: 'POST',
 				path: '/campaigns/email-preview-html',
 				preSend: [previewBody],
+			}),
+		},
+		{
+			name: 'Remove Labels',
+			value: 'removeLabels',
+			action: 'Remove labels from campaign',
+			description: 'Take labels off a campaign',
+			routing: operationRouting({
+				method: 'PUT',
+				path: '/campaigns/{campaignId}/update-labels',
+				preSend: [labelIdsBody('label_ids', { action: 'detach' })],
+				postReceive: [markSuccess],
 			}),
 		},
 		{
@@ -629,7 +724,8 @@ const contentOptions: INodeProperties[] = [
 		typeOptions: { rows: 6 },
 		default: '',
 		placeholder: 'e.g. <p>Hi {{contact.first_name}},</p>',
-		description: 'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
+		description:
+			'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
 	},
 	{
 		displayName: 'Design',
@@ -670,13 +766,19 @@ export const campaignFields: INodeProperties[] = [
 		...campaignLocator,
 		displayOptions: {
 			show: show([
+				'addLabels',
 				'delete',
 				'duplicate',
 				'get',
 				'getEmails',
+				'getLinkReport',
+				'getRevenue',
+				'getShareUrl',
 				'getStats',
+				'getUnsubscribes',
 				'pause',
 				'previewHtml',
+				'removeLabels',
 				'resume',
 				'schedule',
 				'sendTest',
@@ -715,7 +817,8 @@ export const campaignFields: INodeProperties[] = [
 		displayOptions: { show: show(['createAndSend']) },
 		default: '',
 		placeholder: 'e.g. <p>Hi {{contact.first_name}},</p>',
-		description: 'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
+		description:
+			'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
 	},
 	{
 		displayName: 'Send To',
@@ -940,4 +1043,17 @@ export const campaignFields: INodeProperties[] = [
 		CAMPAIGN_FIELDS,
 	),
 	...outputFields(show(['getEmails']), CAMPAIGN_EMAIL_FIELDS),
+
+	{
+		displayName: 'Label Names or IDs',
+		name: 'labelIds',
+		type: 'multiOptions',
+		typeOptions: { loadOptionsMethod: 'getLabels' },
+		required: true,
+		default: [],
+		description:
+			'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+		displayOptions: { show: show(['addLabels', 'removeLabels']) },
+	},
+	...getManyFields(show(['getRevenue', 'getUnsubscribes'])),
 ];

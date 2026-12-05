@@ -1,13 +1,25 @@
-import type { INodeProperties } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteSingleFunctions,
+	INodeExecutionData,
+	INodeProperties,
+} from 'n8n-workflow';
 import {
 	CONTACT_FIELDS,
 	CONTACT_SIMPLE_FIELDS,
+	EMAIL_FIELDS,
+	EMAIL_SIMPLE_FIELDS,
 	contactLocator,
 	contactStatusOptions,
 } from '../../shared/descriptions';
 import {
 	addToBody,
+	addToQuery,
+	applyLimit,
+	localLimitFields,
+	deletedCount,
 	getManyFields,
+	idListBody,
 	operationRouting,
 	simplify,
 	outputFields,
@@ -25,6 +37,23 @@ import {
 } from './hooks';
 
 const show = (operation: string[]) => ({ resource: ['contact'], operation });
+
+/**
+ * postReceive for Get Purchase History: one item per order. Stores answer in
+ * different shapes: `{orders:{orders:[],total}}` (WooCommerce) or `{orders:[]}` (FluentCart).
+ */
+export async function purchaseItems(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	const orders = items[0]?.json.orders;
+	const list = Array.isArray(orders)
+		? orders
+		: orders && typeof orders === 'object' && Array.isArray((orders as IDataObject).orders)
+			? ((orders as IDataObject).orders as IDataObject[])
+			: [];
+	return list.map((json) => ({ json: json as IDataObject }));
+}
 
 /** Statuses FluentCRM lets you set on an existing contact (fluentcrm_subscriber_editable_statuses). */
 const editableStatusOptions = contactStatusOptions.filter((o) =>
@@ -146,6 +175,18 @@ export const contactOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Delete Emails',
+			value: 'deleteEmails',
+			action: 'Delete contact emails',
+			description: "Permanently remove emails from a contact's email history by ID",
+			routing: operationRouting({
+				method: 'DELETE',
+				path: '/subscribers/{contactId}/emails',
+				preSend: [idListBody('emailIds', 'Email IDs', 'email_ids')],
+				postReceive: [deletedCount('emailIds')],
+			}),
+		},
+		{
 			name: 'Get',
 			value: 'get',
 			action: 'Get contact',
@@ -159,6 +200,31 @@ export const contactOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Emails',
+			value: 'getEmails',
+			action: 'Get contact emails',
+			description: 'List the emails FluentCRM sent a contact, newest first',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}/emails',
+				rootProperty: 'emails.data',
+				simplifyFields: EMAIL_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Get Form Submissions',
+			value: 'getFormSubmissions',
+			action: 'Get contact form submissions',
+			description: "List a contact's Fluent Forms entries. Needs Fluent Forms.",
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}/form-submissions',
+				rootProperty: 'submissions.data',
+				preSend: [addToQuery({ provider: 'fluentform' })],
+				postReceive: [applyLimit],
+			}),
+		},
+		{
 			name: 'Get Many',
 			value: 'getAll',
 			action: 'Get many contacts',
@@ -168,6 +234,39 @@ export const contactOperations: INodeProperties = {
 				path: '/subscribers',
 				rootProperty: 'subscribers.data',
 				simplifyFields: CONTACT_SIMPLE_FIELDS,
+			}),
+		},
+		{
+			name: 'Get Purchase History',
+			value: 'getPurchaseHistory',
+			action: 'Get contact purchase history',
+			description: "List a contact's orders from a store plugin such as WooCommerce or FluentCart",
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}/purchase-history',
+				postReceive: [purchaseItems, applyLimit],
+			}),
+		},
+		{
+			name: 'Get Tracking Events',
+			value: 'getTrackingEvents',
+			action: 'Get contact tracking events',
+			description: 'List the events tracked for a contact with Track Event',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}/tracking-events',
+				rootProperty: 'events.data',
+			}),
+		},
+		{
+			name: 'Get URL Clicks',
+			value: 'getUrlClicks',
+			action: 'Get contact URL clicks',
+			description: 'List the links a contact clicked in emails',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/subscribers/{contactId}/url-metrics',
+				rootProperty: 'urlMetrics.data',
 			}),
 		},
 		{
@@ -277,7 +376,13 @@ export const contactFieldsDescription: INodeProperties[] = [
 				'addTags',
 				'addToLists',
 				'delete',
+				'deleteEmails',
 				'get',
+				'getEmails',
+				'getFormSubmissions',
+				'getPurchaseHistory',
+				'getTrackingEvents',
+				'getUrlClicks',
 				'removeFromLists',
 				'removeTags',
 				'sendDoubleOptIn',
@@ -402,7 +507,8 @@ export const contactFieldsDescription: INodeProperties[] = [
 		required: true,
 		default: '',
 		placeholder: 'e.g. <p>Hi {{contact.first_name}},</p>',
-		description: 'The email content. FluentCRM smart codes such as {{contact.first_name}} work here.',
+		description:
+			'The email content. FluentCRM smart codes such as {{contact.first_name}} work here.',
 		displayOptions: { show: show(['sendEmail']) },
 	},
 	{
@@ -467,7 +573,8 @@ export const contactFieldsDescription: INodeProperties[] = [
 				name: 'repeatable',
 				type: 'boolean',
 				default: true,
-				description: 'Whether to record the event every time. When off, only the first one is kept.',
+				description:
+					'Whether to record the event every time. When off, only the first one is kept.',
 				routing: { send: { type: 'body', property: 'repeatable' } },
 			},
 			{
@@ -721,4 +828,50 @@ export const contactFieldsDescription: INodeProperties[] = [
 		]),
 		CONTACT_FIELDS,
 	),
+
+	// Contact activity
+	{
+		displayName: 'Email IDs',
+		name: 'emailIds',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 120, 121',
+		description: "IDs of the emails to delete, separated by commas. 'Get Emails' returns them.",
+		displayOptions: { show: show(['deleteEmails']) },
+	},
+	{
+		displayName: 'Store',
+		name: 'provider',
+		type: 'options',
+		options: [
+			{ name: 'Easy Digital Downloads', value: 'edd' },
+			{ name: 'FluentCart', value: 'fluent_cart' },
+			{ name: 'Paid Memberships Pro', value: 'pmpro' },
+			{ name: 'WooCommerce', value: 'woocommerce' },
+			{ name: 'WP Payment Form', value: 'payform' },
+		],
+		default: 'woocommerce',
+		description: 'The store plugin to read orders from. It must be active on the site.',
+		displayOptions: { show: show(['getPurchaseHistory']) },
+		routing: { send: { type: 'query', property: 'provider' } },
+	},
+	{
+		displayName: 'Email Filter',
+		name: 'emailFilter',
+		type: 'options',
+		options: [
+			{ name: 'All', value: '' },
+			{ name: 'Clicked', value: 'click' },
+			{ name: 'Opened', value: 'open' },
+			{ name: 'Unopened', value: 'unopened' },
+		],
+		default: '',
+		description: 'Only return emails the contact opened, clicked or did not open',
+		displayOptions: { show: show(['getEmails']) },
+		routing: { send: { type: 'query', property: 'filter' } },
+	},
+	...getManyFields(show(['getEmails', 'getTrackingEvents', 'getUrlClicks'])),
+	...localLimitFields(show(['getFormSubmissions', 'getPurchaseHistory'])),
+	...outputFields(show(['getEmails']), EMAIL_FIELDS),
 ];

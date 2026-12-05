@@ -191,3 +191,31 @@ export const sequenceEmailLocator = locator(
 	'sequenceEmailId',
 	'searchSequenceEmails',
 );
+
+/** Fields kept by 'Output: Simplified' for sent-email records (`fc_campaign_emails`). */
+export const EMAIL_SIMPLE_FIELDS = [
+	'id',
+	'email_address',
+	'email_subject',
+	'status',
+	'email_type',
+	'campaign_id',
+	'subscriber_id',
+	'is_open',
+	'click_counter',
+	'scheduled_at',
+];
+
+export const EMAIL_FIELDS = [
+	...EMAIL_SIMPLE_FIELDS,
+	'email_subject_id',
+	'email_hash',
+	'email_headers',
+	'email_body',
+	'is_parsed',
+	'note',
+	'created_at',
+	'updated_at',
+	'subscriber',
+	'campaign',
+];
