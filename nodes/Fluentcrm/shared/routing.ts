@@ -569,3 +569,38 @@ export function deletedCount(name: string): PostReceiveAction {
 		return [{ json: { deleted: true, count } }];
 	};
 }
+
+/**
+ * 'Return All' + 'Limit' for a Get Many whose endpoint returns every record in
+ * one answer (no pagination). Pair it with the `applyLimit` postReceive.
+ */
+export function localLimitFields(show: NonNullable<IDisplayOptions['show']>): INodeProperties[] {
+	return [
+		{
+			displayName: 'Return All',
+			name: 'returnAll',
+			type: 'boolean',
+			displayOptions: { show },
+			default: false,
+			description: 'Whether to return all results or only up to a given limit',
+		},
+		{
+			displayName: 'Limit',
+			name: 'limit',
+			type: 'number',
+			displayOptions: { show: { ...show, returnAll: [false] } },
+			typeOptions: { minValue: 1 },
+			default: 50,
+			description: 'Max number of results to return',
+		},
+	];
+}
+
+/** postReceive: cuts the items to 'Limit' unless 'Return All' is on. */
+export const applyLimit: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	if (this.getNodeParameter('returnAll', false) as boolean) return items;
+	return items.slice(0, Number(this.getNodeParameter('limit', 50)));
+};
