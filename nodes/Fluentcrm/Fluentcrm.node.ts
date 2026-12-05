@@ -1,5 +1,6 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 import { listSearch, loadOptions } from './listSearch';
+import { abandonedCartFields, abandonedCartOperations } from './resources/abandonedCart';
 import { automationFields, automationOperations } from './resources/automation';
 import { campaignFields, campaignOperations } from './resources/campaign';
 import { companyFieldsDescription, companyOperations } from './resources/company';
@@ -8,13 +9,17 @@ import { contactFieldsDescription, contactOperations } from './resources/contact
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
+import { formFields, formOperations } from './resources/form';
+import { globalSearchFields, globalSearchOperations } from './resources/globalSearch';
 import { labelFields, labelOperations } from './resources/label';
 import { reportFields, reportOperations } from './resources/report';
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
+import { settingFields, settingOperations } from './resources/setting';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
 import { templateFields, templateOperations } from './resources/template';
 import { webhookFields, webhookOperations } from './resources/webhook';
+import { wpUserFields, wpUserOperations } from './resources/wpUser';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -48,6 +53,7 @@ export class Fluentcrm implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Abandoned Cart', value: 'abandonedCart' },
 					{ name: 'Automation', value: 'automation' },
 					{ name: 'Campaign', value: 'campaign' },
 					{ name: 'Company', value: 'company' },
@@ -57,13 +63,17 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Custom Field', value: 'customField' },
 					{ name: 'Email Pattern', value: 'emailPattern' },
 					{ name: 'Email Sequence', value: 'sequence' },
+					{ name: 'Form', value: 'form' },
+					{ name: 'Global Search', value: 'globalSearch' },
 					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Report', value: 'report' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
+					{ name: 'Setting', value: 'setting' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Template', value: 'template' },
 					{ name: 'Webhook', value: 'webhook' },
+					{ name: 'WordPress User', value: 'wpUser' },
 				],
 				default: 'contact',
 			},
@@ -99,6 +109,16 @@ export class Fluentcrm implements INodeType {
 			...emailPatternFields,
 			reportOperations,
 			...reportFields,
+			formOperations,
+			...formFields,
+			globalSearchOperations,
+			...globalSearchFields,
+			settingOperations,
+			...settingFields,
+			abandonedCartOperations,
+			...abandonedCartFields,
+			wpUserOperations,
+			...wpUserFields,
 		],
 	};
 

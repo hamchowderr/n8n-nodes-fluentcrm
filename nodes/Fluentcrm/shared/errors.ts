@@ -72,11 +72,7 @@ export function fluentApiError(
 	const code = typeof body.code === 'string' ? body.code : '';
 	const { itemIndex } = context;
 	const errorResponse = { ...body, httpCode: String(statusCode) } as JsonObject;
-	const build = (
-		message: string,
-		description: string,
-		failure?: Failure,
-	) =>
+	const build = (message: string, description: string, failure?: Failure) =>
 		new NodeApiError(node, errorResponse, {
 			message: withItem(message, itemIndex),
 			description,
@@ -161,7 +157,9 @@ export function fluentApiError(
 	if (statusCode >= 500) {
 		return build(
 			`The WordPress site couldn't complete the request (HTTP ${statusCode})`,
-			"Check the site is up and the PHP log for details, then run the node again.",
+			[context.hint, 'Check the site is up and the PHP log for details, then run the node again.']
+				.filter(Boolean)
+				.join(' '),
 			{ cause: 'temporarily-unavailable' },
 		);
 	}
@@ -179,7 +177,9 @@ export function fluentApiError(
 export function failureInSuccess(body: unknown, expectedKey?: string): string | undefined {
 	const data = asObject(body);
 	if (data.status === false) {
-		return typeof data.message === 'string' ? data.message : `${PLUGIN_LABEL} reported that the action didn't run`;
+		return typeof data.message === 'string'
+			? data.message
+			: `${PLUGIN_LABEL} reported that the action didn't run`;
 	}
 	if (expectedKey && data[expectedKey] === undefined) {
 		return typeof data.message === 'string'

@@ -30,6 +30,9 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - Reports: date filters are `date_range[0]`/`date_range[1]` (`Y-m-d`, site time); empty means the last 30 days. Growth and email stats answer `{date: count}` maps; `contacts-by-lists|tags`, `campaigns-list`, `automations`, `emails` are paginators (live, 3.3.5, 2026-12-05).
   - Labels on campaigns: `PUT /campaigns/{id}/update-labels` only handles `action: detach`; `attach` answers 200 and does nothing (source `CampaignController::updateLabels`). Add labels with `do-bulk-action` `apply_labels` (`campaign_ids`, `labels`). Automations' `update-labels` handles attach, detach and sync. Not yet reported upstream (live, 3.3.5, 2026-12-05).
   - Purchase history shape depends on the store: WooCommerce `{orders:{orders,total}}`, FluentCart `{orders:[]}` (live, 3.3.5, 2026-12-05).
+  - `GET /users` reads `roles` with `getSafe(..., 'sanitize_text_field')`, so the documented `roles[]` array filters to nothing (total 0); only a single string works. The node has no role filter on Get Many. `POST /import/users` takes `roles` as a JSON array fine and pages 100 users per call until `has_more` is false (live + source, 3.3.5, 2026-12-05). Not yet reported upstream.
+  - Abandoned cart routes answer 500 `plugin_exception` while the feature is off in settings (live, 3.3.5, 2026-12-05).
+  - `POST /forms` needs at least one tag and an existing list (422 otherwise); template keys are `inline_subscribe`, `simple_optin`, `with_name_subscribe` (live, 3.3.5, 2026-12-05).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 
 - Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
