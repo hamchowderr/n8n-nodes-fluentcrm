@@ -9,6 +9,7 @@ import { contactNoteFields, contactNoteOperations } from './resources/contactNot
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { labelFields, labelOperations } from './resources/label';
+import { reportFields, reportOperations } from './resources/report';
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
@@ -58,6 +59,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
+					{ name: 'Report', value: 'report' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Template', value: 'template' },
@@ -95,6 +97,8 @@ export class Fluentcrm implements INodeType {
 			...webhookFields,
 			emailPatternOperations,
 			...emailPatternFields,
+			reportOperations,
+			...reportFields,
 		],
 	};
 
