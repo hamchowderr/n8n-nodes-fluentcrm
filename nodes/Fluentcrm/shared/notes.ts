@@ -1,5 +1,39 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { deletedCount, getManyFields, idListBody, operationRouting } from './routing';
+import {
+	deletedCount,
+	getManyFields,
+	idListBody,
+	operationRouting,
+	outputFields,
+} from './routing';
+
+/** Fields kept by 'Simplify' on Get Many (company notes share the contact notes table). */
+export const NOTE_SIMPLE_FIELDS = [
+	'id',
+	'subscriber_id',
+	'type',
+	'title',
+	'description',
+	'created_by',
+	'created_at',
+	'updated_at',
+];
+
+/** Every note field. */
+export const NOTE_FIELDS = [
+	'id',
+	'subscriber_id',
+	'parent_id',
+	'created_by',
+	'status',
+	'type',
+	'is_private',
+	'title',
+	'description',
+	'created_at',
+	'updated_at',
+	'added_by',
+];
 
 /**
  * Builds a notes resource. Contacts and companies keep notes with the same
@@ -84,6 +118,7 @@ export function noteResource(spec: NoteResourceSpec): {
 					path: base,
 					module: moduleName,
 					rootProperty: 'notes.data',
+					simplifyFields: NOTE_SIMPLE_FIELDS,
 				}),
 			},
 			{
@@ -130,6 +165,7 @@ export function noteResource(spec: NoteResourceSpec): {
 		{
 			displayName: 'Title',
 			name: 'title',
+			description: 'A short heading for the note',
 			type: 'string',
 			required: true,
 			default: '',
@@ -140,6 +176,7 @@ export function noteResource(spec: NoteResourceSpec): {
 		{
 			displayName: 'Description',
 			name: 'description',
+			description: 'The text of the note',
 			type: 'string',
 			typeOptions: { rows: 4 },
 			required: true,
@@ -151,6 +188,7 @@ export function noteResource(spec: NoteResourceSpec): {
 		{
 			displayName: 'Type',
 			name: 'type',
+			description: 'The kind of note, for example a call or a meeting',
 			type: 'options',
 			options: noteTypeOptions,
 			required: true,
@@ -203,6 +241,7 @@ export function noteResource(spec: NoteResourceSpec): {
 				},
 			],
 		},
+		...outputFields(show(['getAll']), NOTE_FIELDS),
 	];
 
 	return { operations, fields };

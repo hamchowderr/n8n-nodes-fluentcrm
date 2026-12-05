@@ -12,7 +12,6 @@ import {
 	idListBody,
 	keepCurrentValue,
 	operationRouting,
-	refetch,
 } from '../../shared/routing';
 
 /** preSend factory for Bulk Create: `{ tags|lists: [{ title, slug }] }`, skipping empty rows. */
@@ -137,8 +136,11 @@ function segmentResource(kind: 'tag' | 'list'): {
 				routing: operationRouting({
 					method: 'PUT',
 					path: getPath,
+					// FluentCRM requires 'title' and clears an omitted 'description'; an omitted tag
+					// slug is rebuilt from the title. Send the current values for fields left unset.
 					preSend: [keepCurrentValue(getPath, getRoot, '', ['title', 'slug', 'description'])],
-					postReceive: [refetch(getPath, getRoot)],
+					// The answer holds the saved record under 'lists', for tags too (live, 3.3.5).
+					rootProperty: 'lists',
 				}),
 			},
 		],
@@ -170,6 +172,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 			typeOptions: { multipleValues: true },
 			placeholder: `Add ${label}`,
 			required: true,
+			description: `The ${kind}s to add, each with a title and an optional slug`,
 			default: {},
 			displayOptions: { show: show(['bulkCreate']) },
 			options: [
@@ -178,7 +181,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 					name: 'item',
 					values: [
 						{
-							...textField('Title', 'title', `e.g. ${examples[0]}`),
+							...textField('Title', 'title', `e.g. ${examples[0]}`, `The ${kind} name shown in FluentCRM`),
 							routing: undefined,
 							required: true,
 						},
@@ -207,7 +210,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 		},
 		{ ...locator, displayOptions: { show: show(['delete', 'get', 'update']) } },
 		{
-			...textField('Title', 'title', `e.g. ${examples[0]}`),
+			...textField('Title', 'title', `e.g. ${examples[0]}`, `The ${kind} name shown in FluentCRM`),
 			required: true,
 			displayOptions: { show: show(['create']) },
 		},
@@ -233,7 +236,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 			options: [
 				textField('Description', 'description', 'e.g. Customers who bought twice'),
 				textField('Slug', 'slug', `e.g. ${examples[1]}`),
-				textField('Title', 'title', `e.g. ${examples[0]}`),
+				textField('Title', 'title', `e.g. ${examples[0]}`, `The ${kind} name shown in FluentCRM`),
 			],
 		},
 		...getManyFields(show(['getAll'])),
@@ -267,6 +270,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 				{
 					displayName: 'Sort By',
 					name: 'sortBy',
+					description: 'The field to sort the results by',
 					type: 'options',
 					options: [
 						{ name: 'Created At', value: 'created_at' },
@@ -280,6 +284,7 @@ function segmentResource(kind: 'tag' | 'list'): {
 				{
 					displayName: 'Sort Order',
 					name: 'sortOrder',
+					description: 'Whether to sort from lowest to highest or highest to lowest',
 					type: 'options',
 					options: [
 						{ name: 'Ascending', value: 'ASC' },

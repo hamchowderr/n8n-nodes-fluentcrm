@@ -708,8 +708,8 @@ _Total rows: 361_
   - `POST /subscribers` without `__force_update` validates `email: required|email|unique:fc_subscribers` and `status: required`. A duplicate gets 422 "Provided email already assigned to another subscriber." [SRC `SubscriberController::store`]
   - `PUT /subscribers/{id}` validates uniqueness only when `email` is present. [SRC `updateSubscriber`]
 - **`status` is required on create** (single create). [SRC]
-- **`__force_update: "yes"`** (single create) updates the existing contact. It forces the status overwrite only if the existing contact is **not** `subscribed`. It then **sends a double opt-in email whenever the resulting status is not `subscribed`, whatever `double_optin` says.** [SRC `store`, the `else if ($forceUpdate)` branch] Avoid this branch in the node.
-- **Best upsert primitive: `POST /subscribers/bulk-add-update` with one contact.**
+- **`__force_update: "yes"`** (single create) updates the existing contact. It forces the status overwrite only if the existing contact is **not** `subscribed`. Up to 3.2.5 it then sent a double opt-in email whenever the resulting status was not `subscribed`, whatever `double_optin` said. **Fixed in 3.2.6**: it now sends one only when `double_optin` is true and the status is `pending` (source 3.2.5/3.2.6/3.3.5, live 3.3.5, 2026-12-04). It answers `{message, contact, action_type}`. **The node's Create or Update uses this documented upsert** (since 2026-12-04).
+- `POST /subscribers/bulk-add-update` (bulk upsert, not used for single contacts since 2026-12-04):
   - It returns `created[]`, `updated[]` and `invalids[]`, so the node can report the action.
   - It sends DOI only if `double_optin` is true.
   - `force_update` is passed straight to `updateOrCreate`, where it "honor[s] [status] unconditionally, including moving a bounced or [unsubscribed contact]". Default it to **false**. [SRC `bulkAddUpdate`; `app/Models/Subscriber.php:1135-1162`]
@@ -776,7 +776,7 @@ Two cross-cutting needs are programmatic. The `?rest_route=` credential mode aff
 | Resource | Operations (endpoint) | Mode | Tier |
 |---|---|---|---|
 | **Contact** | Create (`POST /subscribers`, without `__force_update`) | D | Free |
-| | Create or Update / Upsert (`POST /subscribers/bulk-add-update` with one contact; normalise `created`/`updated` into one item) | P | Free |
+| | Create or Update / Upsert (`POST /subscribers` with `__force_update: yes`; output `contact` with `action_type`) | P | Free |
 | | Get by ID (`GET /subscribers/{id}`, `with[]`) | D | Free |
 | | Get by Email (`GET /subscribers/0?get_by_email=`; map 422 "not found" to empty or an error) | P | Free |
 | | Get Many (`GET /subscribers`: simple filters, `search`, sort, return-all paging) | D* | Free |

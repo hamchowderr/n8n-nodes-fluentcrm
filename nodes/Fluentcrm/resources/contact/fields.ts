@@ -35,6 +35,7 @@ export function contactFields(
 		{
 			displayName: 'Contact Type',
 			name: 'contactType',
+			description: 'Whether the contact is a lead or a customer',
 			type: 'options',
 			options: contactTypeOptions,
 			default: 'lead',
@@ -116,6 +117,8 @@ export function contactFields(
 		fields.push({
 			displayName: 'Status',
 			name: 'status',
+			description:
+				'The contact\'s subscription status. Only subscribed contacts get marketing emails.',
 			type: 'options',
 			options: contactStatusOptions,
 			default: 'subscribed',

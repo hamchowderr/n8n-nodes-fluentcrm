@@ -47,7 +47,8 @@
 #
 # Merge a PR to main that bumps "version" in package.json (and CHANGELOG.md).
 # On that push the `check` job sees the version is not on npm, `publish`
-# publishes it with provenance, and `tag` pushes the matching git tag.
+# stages it with provenance, and `tag` pushes the matching git tag.
+# The version goes live once a maintainer approves it on npmjs.com.
 # Pushes to main that keep an already-published version do nothing.
 
 name: Publish
@@ -119,19 +120,22 @@ jobs:
       - name: Run tests
         run: 'npm test'
 
-      - name: Release
-        # Publishes to npm with a provenance attestation (requires id-token: write above).
-        # Lint and build run automatically as part of the release process.
-        #
-        # Option A (OIDC): leave NPM_TOKEN unset — the token step is skipped and
-        #   npm uses the OIDC exchange instead.
-        # Option B (token): set NPM_TOKEN in repo secrets — it is written to
-        #   .npmrc here before publishing.
+      - name: Lint and build
         run: |
-          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-          npm run release
+          npm run lint
+          npm run build
+
+      - name: Stage on npm
+        # Trusted Publishing (OIDC, no token). The npm trusted publisher for
+        # this package allows only `npm stage publish`, so every version waits
+        # on npmjs.com until a maintainer approves it with 2FA (Staged Packages
+        # tab in account settings). Provenance is added automatically.
+        # Staged publishing needs npm 11.15.0 or later.
+        run: |
+          npm install -g npm@^11.15.0
+          npm stage publish
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          RELEASE_MODE: 'true'
 
   tag:
     name: Tag the release

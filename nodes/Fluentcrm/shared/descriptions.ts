@@ -17,6 +17,9 @@ export function locator(
 		type: 'resourceLocator',
 		default: { mode: 'list', value: '' },
 		required: true,
+		description: withEmail
+			? `The ${displayName.toLowerCase()}, picked from the list or given by its FluentCRM ID or email address`
+			: `The ${displayName.toLowerCase()}, picked from the list or given by its FluentCRM ID`,
 		modes: [
 			{
 				displayName: 'From List',
@@ -65,6 +68,7 @@ export const tagLocator = locator('Tag', 'tagId', 'searchTags');
 export const listLocator = locator('List', 'listId', 'searchLists');
 export const companyLocator = locator('Company', 'companyId', 'searchCompanies');
 export const sequenceLocator = locator('Email Sequence', 'sequenceId', 'searchSequences');
+export const templateLocator = locator('Template', 'templateId', 'searchTemplates');
 
 export const contactStatusOptions = [
 	{ name: 'Bounced', value: 'bounced' },
@@ -80,7 +84,10 @@ export const contactTypeOptions = [
 	{ name: 'Lead', value: 'lead' },
 ];
 
-/** Fields kept by 'Simplify' for contacts: the ten most used, most used first. */
+/**
+ * Fields kept by 'Output: Simplified' for contacts: the ten most used, most used first.
+ * Tags and lists are kept so an agent can see the result of a tag or list change.
+ */
 export const CONTACT_SIMPLE_FIELDS = [
 	'id',
 	'email',
@@ -88,10 +95,49 @@ export const CONTACT_SIMPLE_FIELDS = [
 	'last_name',
 	'status',
 	'contact_type',
-	'phone',
-	'country',
+	'tags',
+	'lists',
 	'created_at',
 	'updated_at',
+];
+
+/** Every contact field, offered by 'Output: Selected Fields'. */
+export const CONTACT_FIELDS = [
+	'id',
+	'user_id',
+	'hash',
+	'contact_owner',
+	'company_id',
+	'prefix',
+	'first_name',
+	'last_name',
+	'email',
+	'timezone',
+	'address_line_1',
+	'address_line_2',
+	'postal_code',
+	'city',
+	'state',
+	'country',
+	'ip',
+	'latitude',
+	'longitude',
+	'total_points',
+	'life_time_value',
+	'phone',
+	'status',
+	'contact_type',
+	'source',
+	'avatar',
+	'date_of_birth',
+	'created_at',
+	'last_activity',
+	'updated_at',
+	'full_name',
+	'photo',
+	'tags',
+	'lists',
+	'companies',
 ];
 
 /** Fields kept by 'Simplify' for companies. */
@@ -106,6 +152,38 @@ export const COMPANY_SIMPLE_FIELDS = [
 	'country',
 	'contacts_count',
 	'created_at',
+];
+
+/** Every company field, offered by 'Output: Selected Fields'. */
+export const COMPANY_FIELDS = [
+	'id',
+	'hash',
+	'owner_id',
+	'name',
+	'industry',
+	'email',
+	'timezone',
+	'address_line_1',
+	'address_line_2',
+	'postal_code',
+	'city',
+	'state',
+	'country',
+	'employees_number',
+	'description',
+	'phone',
+	'type',
+	'logo',
+	'website',
+	'linkedin_url',
+	'facebook_url',
+	'twitter_url',
+	'date_of_start',
+	'meta',
+	'created_at',
+	'updated_at',
+	'contacts_count',
+	'owner',
 ];
 
 export const sequenceEmailLocator = locator(

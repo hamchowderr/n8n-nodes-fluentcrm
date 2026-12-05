@@ -1,12 +1,16 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
 import { listSearch, loadOptions } from './listSearch';
+import { automationFields, automationOperations } from './resources/automation';
+import { campaignFields, campaignOperations } from './resources/campaign';
 import { companyFieldsDescription, companyOperations } from './resources/company';
 import { companyNoteFields, companyNoteOperations } from './resources/companyNote';
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
+import { customFieldFields, customFieldOperations } from './resources/customField';
 import { listResource, tagResource } from './resources/segment';
 import { sequenceFields, sequenceOperations } from './resources/sequence';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
+import { templateFields, templateOperations } from './resources/template';
 
 export class Fluentcrm implements INodeType {
 	description: INodeTypeDescription = {
@@ -16,7 +20,7 @@ export class Fluentcrm implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Manage contacts, tags, lists and companies in FluentCRM',
+		description: 'Manage contacts, companies, campaigns, automations and more in FluentCRM',
 		defaults: {
 			name: 'FluentCRM',
 		},
@@ -40,14 +44,18 @@ export class Fluentcrm implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Automation', value: 'automation' },
+					{ name: 'Campaign', value: 'campaign' },
 					{ name: 'Company', value: 'company' },
 					{ name: 'Company Note', value: 'companyNote' },
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
+					{ name: 'Custom Field', value: 'customField' },
 					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Tag', value: 'tag' },
+					{ name: 'Template', value: 'template' },
 				],
 				default: 'contact',
 			},
@@ -67,6 +75,14 @@ export class Fluentcrm implements INodeType {
 			...sequenceFields,
 			sequenceEmailOperations,
 			...sequenceEmailFields,
+			customFieldOperations,
+			...customFieldFields,
+			templateOperations,
+			...templateFields,
+			campaignOperations,
+			...campaignFields,
+			automationOperations,
+			...automationFields,
 		],
 	};
 

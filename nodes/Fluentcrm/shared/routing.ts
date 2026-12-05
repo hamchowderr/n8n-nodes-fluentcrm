@@ -56,7 +56,7 @@ export interface OperationSpec {
 	notFoundParameter?: string;
 	/** Extra advice added to the description of a 400 or 422 answer, e.g. a setting the route needs. */
 	hint?: string;
-	/** Fields kept when the 'Simplify' parameter is on. */
+	/** Fields kept when 'Output' is Simplified. */
 	simplifyFields?: string[];
 	/** Extra preSend steps, run after path parameters are resolved. */
 	preSend?: PreSendAction[];
@@ -313,20 +313,35 @@ export function unwrap(path: string): PostReceiveAction {
 	};
 }
 
-/** postReceive factory: keeps only `fields` when the 'Simplify' parameter is on. */
-export function simplify(fields: string[]): PostReceiveAction {
+/** Keys that identify a record; 'Selected Fields' always keeps them. */
+const ID_KEYS = ['id', 'ID'];
+
+function pick(json: IDataObject, keys: string[]): IDataObject {
+	const out: IDataObject = {};
+	for (const key of keys) {
+		if (json[key] !== undefined) out[key] = json[key];
+	}
+	return out;
+}
+
+/**
+ * postReceive factory for the 'Output' parameter (n8n UX guidelines, AI tool nodes):
+ * 'simplified' keeps `fields`, 'selected' keeps the IDs plus the chosen 'Fields',
+ * 'raw' keeps everything. `keep` lists keys the node adds itself (e.g. `action`),
+ * which every mode keeps.
+ */
+export function simplify(fields: string[], keep: string[] = []): PostReceiveAction {
 	return async function (
 		this: IExecuteSingleFunctions,
 		items: INodeExecutionData[],
 	): Promise<INodeExecutionData[]> {
-		if (!(this.getNodeParameter('simplify', false) as boolean)) return items;
-		return items.map((item) => {
-			const json: IDataObject = {};
-			for (const field of fields) {
-				if (item.json[field] !== undefined) json[field] = item.json[field];
-			}
-			return { ...item, json };
-		});
+		const output = this.getNodeParameter('output', 'simplified') as string;
+		if (output === 'raw') return items;
+		const keys =
+			output === 'selected'
+				? [...ID_KEYS, ...keep, ...(this.getNodeParameter('fields', []) as string[])]
+				: [...keep, ...fields];
+		return items.map((item) => ({ ...item, json: pick(item.json, keys) }));
 	};
 }
 
@@ -442,16 +457,58 @@ export function getManyFields(show: NonNullable<IDisplayOptions['show']>): INode
 	];
 }
 
-/** The 'Simplify' toggle (n8n UX guidelines: exact name and description). */
-export function simplifyField(show: NonNullable<IDisplayOptions['show']>): INodeProperties {
-	return {
-		displayName: 'Simplify',
-		name: 'simplify',
-		type: 'boolean',
-		displayOptions: { show },
-		default: true,
-		description: 'Whether to return a simplified version of the response instead of the raw data',
-	};
+/** `first_name` → `First Name`, `ID` stays `ID`. */
+function fieldLabel(key: string): string {
+	if (key === key.toUpperCase()) return key;
+	return key
+		.split('_')
+		.map((word) => (word === 'id' ? 'ID' : word.charAt(0).toUpperCase() + word.slice(1)))
+		.join(' ');
+}
+
+/**
+ * The 'Output' option (n8n UX guidelines for AI tool nodes) and, for 'Selected Fields',
+ * the 'Fields' to return. `allFields` are the record's keys, offered as choices.
+ */
+export function outputFields(
+	show: NonNullable<IDisplayOptions['show']>,
+	allFields: string[],
+): INodeProperties[] {
+	return [
+		{
+			displayName: 'Output',
+			name: 'output',
+			type: 'options',
+			displayOptions: { show },
+			options: [
+				{
+					name: 'Simplified',
+					value: 'simplified',
+					description: 'Return the 10 or fewer most useful fields',
+				},
+				{ name: 'Raw', value: 'raw', description: 'Return every field FluentCRM sends' },
+				{
+					name: 'Selected Fields',
+					value: 'selected',
+					description: 'Return only the fields you choose, plus the ID',
+				},
+			],
+			default: 'simplified',
+			description: 'How much of each record to return. Simplified keeps AI agent context small.',
+		},
+		{
+			displayName: 'Fields',
+			name: 'fields',
+			type: 'multiOptions',
+			displayOptions: { show: { ...show, output: ['selected'] } },
+			options: allFields
+				.filter((key) => !ID_KEYS.includes(key))
+				.map((key) => ({ name: fieldLabel(key), value: key }))
+				.sort((a, b) => a.name.localeCompare(b.name)),
+			default: [],
+			description: 'The fields to return. The ID is always included.',
+		},
+	];
 }
 
 /** preSend factory: merges fixed values into the request body. */

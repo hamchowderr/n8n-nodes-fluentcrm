@@ -20,6 +20,21 @@ const SEARCH_PAGE_SIZE = 50;
 /** Company calls answer 403 while the Companies module is off; the error says so. */
 const companies: RequestExtras = { module: COMPANIES_MODULE };
 
+/** Field definitions for 'Record Type' (contacts or companies). */
+async function objectCustomFields(this: ILoadOptionsFunctions): Promise<IDataObject[]> {
+	const company = this.getCurrentNodeParameter('object') === 'company';
+	const response = await fluentApiRequest.call(
+		this,
+		'GET',
+		company ? '/companies/custom-fields' : '/custom-fields/contacts',
+		{},
+		undefined,
+		company ? companies : {},
+	);
+	const fields = getPath(response, 'fields');
+	return Array.isArray(fields) ? (fields as IDataObject[]) : [];
+}
+
 /** One list-search method per searchable FluentCRM list endpoint. */
 function makeSearch(
 	endpoint: string,
@@ -27,6 +42,7 @@ function makeSearch(
 	label: (record: IDataObject) => string,
 	extraQs: IDataObject = {},
 	extras: RequestExtras = {},
+	searchKey = 'search',
 ) {
 	return async function (
 		this: ILoadOptionsFunctions,
@@ -35,12 +51,13 @@ function makeSearch(
 	): Promise<INodeListSearchResult> {
 		const page = paginationToken ? Number(paginationToken) : 1;
 		const qs: IDataObject = { ...extraQs, page, per_page: SEARCH_PAGE_SIZE };
-		if (filter) qs.search = filter;
+		if (filter) qs[searchKey] = filter;
 		const response = await fluentApiRequest.call(this, 'GET', endpoint, qs, undefined, extras);
 		const list = recordsAt(response, dataPath);
 		const results: INodeListSearchItems[] = list.map((record) => ({
 			name: label(record),
-			value: String(record.id),
+			// Templates are WordPress posts: their ID is `ID`.
+			value: String(record.id ?? record.ID),
 		}));
 		// Paginators carry last_page; plain arrays don't, so a full page means "maybe more".
 		const lastPage = getPath(response, `${dataPath.split('.')[0]}.last_page`);
@@ -91,6 +108,16 @@ export const listSearch = {
 		pro: true,
 	}),
 	searchSequenceEmails,
+	searchAutomations: makeSearch('/funnels', 'funnels.data', (r) => String(r.title)),
+	searchTemplates: makeSearch('/templates', 'templates.data', (r) => String(r.post_title)),
+	searchCampaigns: makeSearch(
+		'/campaigns',
+		'campaigns.data',
+		(r) => String(r.title),
+		{},
+		{},
+		'searchBy',
+	),
 };
 
 async function allOptions(
@@ -143,6 +170,41 @@ export const loadOptions = {
 	},
 	async getCompanies(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/companies', 'companies.data', 'name', companies);
+	},
+	/** Events that can start an automation; the value is FluentCRM's trigger key. */
+	async getAutomationTriggers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const response = await fluentApiRequest.call(this, 'GET', '/funnels/triggers');
+		const triggers = (getPath(response, 'triggers') as IDataObject | undefined) ?? {};
+		return Object.entries(triggers)
+			.map(([value, trigger]) => {
+				const t = (trigger as IDataObject) ?? {};
+				return {
+					name: `${String(t.category ?? 'Other')}: ${String(t.label ?? value)}`,
+					value,
+					description: t.description ? String(t.description) : undefined,
+				};
+			})
+			.sort((a, b) => a.name.localeCompare(b.name));
+	},
+	/** Custom fields of the record type chosen in 'Record Type'; the value is the field's slug. */
+	async getObjectCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		return (await objectCustomFields.call(this))
+			.filter((field) => field.slug)
+			.map((field) => ({
+				name: String(field.label ?? field.slug),
+				value: String(field.slug),
+				description: field.type ? `Type: ${String(field.type)}` : undefined,
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	},
+	/** Group names used by the custom fields of the chosen record type. */
+	async getCustomFieldGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const groups = new Set(
+			(await objectCustomFields.call(this)).map((field) => String(field.group ?? '')).filter(Boolean),
+		);
+		return Array.from(groups)
+			.sort((a, b) => a.localeCompare(b))
+			.map((group) => ({ name: group, value: group }));
 	},
 	/** Contact custom fields; the value is the field's slug, the key FluentCRM stores it under. */
 	async getCustomFields(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
