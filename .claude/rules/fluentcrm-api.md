@@ -27,6 +27,7 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - Labels: `PUT /labels/{id}` clears an omitted `slug` and `color`; create/update take `{label:{title,slug,color}}` and return the color in `settings.color`. `GET /labels` is `{labels:[]}` with no pagination and no single-label GET (live, 3.3.5, 2026-12-05).
   - Incoming webhooks: `PUT /webhooks/{id}` clears omitted `lists`, `tags`, `companies` (keeps name/status) and answers with the whole `webhooks` list. Rows are `{id,key,value:{name,status,lists,tags,url,companies}}`; `GET /webhooks` is not paginated (source `Webhook::saveChanges` + live, 3.3.5, 2026-12-05).
   - Email patterns: `PUT /email-patterns/{id}` changes only the keys sent. Bulk delete `action_name` is `delete_patterns`. `GET /email-patterns/categories` lists the category names used by patterns (strings), not the category records `POST` creates (source + live, 3.3.5, 2026-12-05).
+  - Reports: date filters are `date_range[0]`/`date_range[1]` (`Y-m-d`, site time); empty means the last 30 days. Growth and email stats answer `{date: count}` maps; `contacts-by-lists|tags`, `campaigns-list`, `automations`, `emails` are paginators (live, 3.3.5, 2026-12-05).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 
 - Pro operations: every operation that needs FluentCRM Pro says so at the start of its description ("Requires FluentCRM Pro."), and a 404 on a Pro route becomes "This operation needs FluentCRM Pro".
