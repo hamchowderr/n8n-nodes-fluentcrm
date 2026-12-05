@@ -12,6 +12,7 @@ import {
 	operationRouting,
 	outputFields,
 } from '../../shared/routing';
+import { EMAIL_FIELDS, EMAIL_SIMPLE_FIELDS } from '../../shared/descriptions';
 import { automationLocator } from '../automation';
 
 /**
@@ -28,33 +29,6 @@ const EMAIL_STAT_PATHS: Record<string, string> = {
 	clicks: '/reports/email-clicks',
 	unsubscribes: '/reports/email-unsubs',
 };
-
-const EMAIL_LOG_SIMPLE_FIELDS = [
-	'id',
-	'email_address',
-	'email_subject',
-	'status',
-	'email_type',
-	'campaign_id',
-	'subscriber_id',
-	'is_open',
-	'click_counter',
-	'scheduled_at',
-];
-
-const EMAIL_LOG_FIELDS = [
-	...EMAIL_LOG_SIMPLE_FIELDS,
-	'email_subject_id',
-	'email_hash',
-	'email_headers',
-	'email_body',
-	'is_parsed',
-	'note',
-	'created_at',
-	'updated_at',
-	'subscriber',
-	'campaign',
-];
 
 /** `2026-12-05T10:00:00` or `2026-12-05` → `2026-12-05`; empty stays empty. */
 function day(value: unknown): string {
@@ -283,7 +257,7 @@ export const reportOperations: INodeProperties = {
 				method: 'GET',
 				path: '/reports/emails',
 				rootProperty: 'emails.data',
-				simplifyFields: EMAIL_LOG_SIMPLE_FIELDS,
+				simplifyFields: EMAIL_SIMPLE_FIELDS,
 			}),
 		},
 		{
@@ -460,5 +434,5 @@ export const reportFields: INodeProperties[] = [
 		],
 	},
 	...getManyFields(show(['getAutomations', 'getByList', 'getByTag', 'getCampaigns', 'getEmails'])),
-	...outputFields(show(['getEmails']), EMAIL_LOG_FIELDS),
+	...outputFields(show(['getEmails']), EMAIL_FIELDS),
 ];

@@ -604,3 +604,41 @@ export const applyLimit: PostReceiveAction = async function (
 	if (this.getNodeParameter('returnAll', false) as boolean) return items;
 	return items.slice(0, Number(this.getNodeParameter('limit', 50)));
 };
+
+/** preSend factory: merges fixed values into the query string. */
+export function addToQuery(values: IDataObject): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		return { ...requestOptions, qs: { ...((requestOptions.qs as IDataObject) ?? {}), ...values } };
+	};
+}
+
+/** preSend factory: sends the chosen 'Label Names or IDs' as `{ [bodyKey]: [ids] }` plus `extra`. */
+export function labelIdsBody(bodyKey: string, extra: IDataObject = {}): PreSendAction {
+	return async function (
+		this: IExecuteSingleFunctions,
+		requestOptions: IHttpRequestOptions,
+	): Promise<IHttpRequestOptions> {
+		const raw = this.getNodeParameter('labelIds', []) as Array<string | number> | string;
+		const ids = (Array.isArray(raw) ? raw : String(raw).split(','))
+			.map((id) => Number(String(id).trim()))
+			.filter((id) => Number.isInteger(id) && id > 0);
+		if (ids.length === 0) {
+			throw new NodeOperationError(this.getNode(), "'Label Names or IDs' is empty", {
+				description: 'Choose at least one label.',
+				itemIndex: itemIndexOf(this),
+			});
+		}
+		return {
+			...requestOptions,
+			body: { ...((requestOptions.body as IDataObject) ?? {}), ...extra, [bodyKey]: ids },
+		};
+	};
+}
+
+/** postReceive: replaces the response with `{ success: true }` for actions that return only a message. */
+export const markSuccess: PostReceiveAction = async function (): Promise<INodeExecutionData[]> {
+	return [{ json: { success: true } }];
+};

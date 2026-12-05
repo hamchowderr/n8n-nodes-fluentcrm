@@ -16,6 +16,22 @@ import {
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
+/** postReceive for Get Library Templates: drops image URLs; `file` is what Get Library Template takes. */
+export async function builtInSummary(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	return items.map((item) => ({
+		json: {
+			id: item.json.id,
+			title: item.json.title,
+			description: item.json.short_description,
+			file: item.json.content,
+			link: item.json.link,
+		},
+	}));
+}
+
 type PreSendAction = (
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
@@ -219,6 +235,30 @@ export const templateOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Library Template',
+			value: 'getBuiltIn',
+			action: 'Get library template',
+			description:
+				"Download one of FluentCRM's ready-made templates. It is not saved; use Create to keep it.",
+			routing: operationRouting({
+				method: 'POST',
+				path: '/templates/built-in-template',
+				rootProperty: 'template',
+			}),
+		},
+		{
+			name: 'Get Library Templates',
+			value: 'getBuiltInList',
+			action: 'Get library templates',
+			description: "List FluentCRM's ready-made email templates",
+			routing: operationRouting({
+				method: 'GET',
+				path: '/templates/built-in-templates',
+				rootProperty: 'templates',
+				postReceive: [builtInSummary],
+			}),
+		},
+		{
 			name: 'Get Many',
 			value: 'getAll',
 			action: 'Get many templates',
@@ -266,7 +306,8 @@ const templateFieldOptions: INodeProperties[] = [
 		typeOptions: { rows: 6 },
 		default: '',
 		placeholder: 'e.g. <p>Hi {{contact.first_name}},</p>',
-		description: 'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
+		description:
+			'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
 	},
 	{
 		displayName: 'Design',
@@ -335,7 +376,8 @@ export const templateFields: INodeProperties[] = [
 		displayOptions: { show: show(['create']) },
 		default: '',
 		placeholder: 'e.g. <p>Hi {{contact.first_name}},</p>',
-		description: 'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
+		description:
+			'The email content, in HTML. Smart codes such as {{contact.first_name}} work here.',
 	},
 	{
 		displayName: 'Additional Fields',
@@ -410,4 +452,16 @@ export const templateFields: INodeProperties[] = [
 		],
 	},
 	...outputFields(show(['getAll']), TEMPLATE_FIELDS),
+
+	{
+		displayName: 'Template File URL',
+		name: 'file',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. https://fluentcrm.com/wp-content/uploads/fluent-template-files/….json',
+		description: "The template's 'file' from Get Library Templates",
+		displayOptions: { show: show(['getBuiltIn']) },
+		routing: { send: { type: 'body', property: 'file' } },
+	},
 ];

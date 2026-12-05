@@ -61,8 +61,7 @@ function makeSearch(
 		}));
 		// Paginators carry last_page; plain arrays don't, so a full page means "maybe more".
 		const lastPage = getPath(response, `${dataPath.split('.')[0]}.last_page`);
-		const more =
-			lastPage !== undefined ? page < Number(lastPage) : list.length >= SEARCH_PAGE_SIZE;
+		const more = lastPage !== undefined ? page < Number(lastPage) : list.length >= SEARCH_PAGE_SIZE;
 		return { results, paginationToken: more ? String(page + 1) : undefined };
 	};
 }
@@ -104,9 +103,15 @@ export const listSearch = {
 	searchTags: makeSearch('/tags', 'tags.data', (r) => String(r.title), { exclude_counts: 1 }),
 	searchLists: makeSearch('/lists', 'lists', (r) => String(r.title), { exclude_counts: 1 }),
 	searchCompanies: makeSearch('/companies', 'companies.data', (r) => String(r.name), {}, companies),
-	searchSequences: makeSearch('/sequences', 'sequences.data', (r) => String(r.title), {}, {
-		pro: true,
-	}),
+	searchSequences: makeSearch(
+		'/sequences',
+		'sequences.data',
+		(r) => String(r.title),
+		{},
+		{
+			pro: true,
+		},
+	),
 	searchSequenceEmails,
 	searchAutomations: makeSearch('/funnels', 'funnels.data', (r) => String(r.title)),
 	searchTemplates: makeSearch('/templates', 'templates.data', (r) => String(r.post_title)),
@@ -165,6 +170,14 @@ export const loadOptions = {
 	async getTags(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/tags', 'tags.data');
 	},
+	/** Labels for campaigns and automations. `GET /labels` returns every label at once. */
+	async getLabels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+		const response = await fluentApiRequest.call(this, 'GET', '/labels');
+		const labels = (getPath(response, 'labels') as IDataObject[] | undefined) ?? [];
+		return labels
+			.map((label) => ({ name: String(label.title ?? label.id), value: String(label.id) }))
+			.sort((a, b) => a.name.localeCompare(b.name));
+	},
 	async getLists(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		return await allOptions.call(this, '/lists', 'lists');
 	},
@@ -200,7 +213,9 @@ export const loadOptions = {
 	/** Group names used by the custom fields of the chosen record type. */
 	async getCustomFieldGroups(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 		const groups = new Set(
-			(await objectCustomFields.call(this)).map((field) => String(field.group ?? '')).filter(Boolean),
+			(await objectCustomFields.call(this))
+				.map((field) => String(field.group ?? ''))
+				.filter(Boolean),
 		);
 		return Array.from(groups)
 			.sort((a, b) => a.localeCompare(b))
