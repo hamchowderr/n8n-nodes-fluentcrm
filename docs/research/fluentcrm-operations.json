@@ -5263,5 +5263,71 @@
 "cap": "",
 "params": [],
 "codes": "200"
+},
+{
+"g": "settings",
+"m": "GET",
+"p": "/setting/audit-logs",
+"t": "GET Audit Log",
+"d": "Audit log entries, newest first, cursor-paged (has_more, next_cursor). Filters: date_from, date_to, user_id, action, group, severity, object_type, object_id, source[], search, cursor, per_page 10-100. Verified in FluentCRM 3.3.5 source (AuditLogController) and live, 2026-12-06.",
+"resp": "{logs,has_more,next_cursor,enabled,timezone}",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "settings",
+"m": "GET",
+"p": "/setting/audit-logs/filters",
+"t": "GET Audit Log Filters",
+"d": "Event groups, users and sources for audit log filters. Verified in 3.3.5 source and live, 2026-12-06.",
+"resp": "{events,users,sources}",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "settings",
+"m": "POST",
+"p": "/setting/audit-logs/export",
+"t": "POST Export Audit Log",
+"d": "Streams the filtered audit log as CSV (text/csv). 422 when the audit log was never turned on. Verified in 3.3.5 source, 2026-12-06.",
+"resp": "CSV",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "settings",
+"m": "DELETE",
+"p": "/setting/audit-logs",
+"t": "DELETE Purge Audit Log",
+"d": "Deletes entries older than 'before' (Y-m-d). 422 when the audit log was never turned on. Verified in 3.3.5 source, 2026-12-06.",
+"body": "{before}",
+"resp": "{message,deleted}",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "settings",
+"m": "POST",
+"p": "/setting/double-optin/preview",
+"t": "POST Preview Double Opt-in",
+"d": "Renders the double opt-in email (or, with target=confirmation, the after-confirm page) for contact_id from the given settings. Verified in 3.3.5 source, 2026-12-06.",
+"body": "{settings,contact_id,target}",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "settings",
+"m": "POST",
+"p": "/setting/install-{plugin}",
+"t": "POST Install Companion Plugin",
+"d": "One route per plugin: install-fluentform, install-fluentsmtp, install-fluent-support, install-fluent-boards, install-fluent-community, install-fluent-cart, install-fluent-booking. Needs install_plugins. Verified in 3.3.5 source (SetupController), 2026-12-06.",
+"cap": "",
+"params": [],
+"codes": "200"
 }
 ]

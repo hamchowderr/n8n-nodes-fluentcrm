@@ -5,6 +5,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { markSuccess, operationRouting } from '../../shared/routing';
+import { moreSettingFields, moreSettingOperations } from './more';
 
 /**
  * Read-mostly site settings. Routes: GET /setting/double-optin,
@@ -78,7 +79,8 @@ export const settingOperations: INodeProperties = {
 				postReceive: [markSuccess],
 			}),
 		},
-	],
+		...moreSettingOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'getCronStatus',
 };
 
@@ -106,4 +108,5 @@ export const settingFields: INodeProperties[] = [
 		displayOptions: { show: show(['runCron']) },
 		routing: { send: { type: 'body', property: 'hook' } },
 	},
+	...moreSettingFields,
 ];
