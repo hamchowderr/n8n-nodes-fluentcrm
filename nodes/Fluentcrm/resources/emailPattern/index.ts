@@ -12,6 +12,7 @@ import {
 	idListBody,
 	operationRouting,
 } from '../../shared/routing';
+import { moreEmailPatternFields, moreEmailPatternOperations } from './more';
 
 /**
  * Email patterns: reusable blocks for the email editor, grouped by category.
@@ -172,7 +173,8 @@ export const emailPatternOperations: INodeProperties = {
 				rootProperty: 'pattern',
 			}),
 		},
-	],
+		...moreEmailPatternOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'getAll',
 };
 
@@ -252,7 +254,7 @@ export const emailPatternFields: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. Footer with social links',
 		description: 'The pattern name shown in the email editor',
-		displayOptions: { show: show(['create']) },
+		displayOptions: { show: show(['create', 'createBlockFormat']) },
 	},
 	{
 		displayName: 'Content',
@@ -263,7 +265,7 @@ export const emailPatternFields: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. <!-- wp:paragraph --><p>Hello</p><!-- /wp:paragraph -->',
 		description: 'The pattern content as block editor HTML',
-		displayOptions: { show: show(['create']) },
+		displayOptions: { show: show(['create', 'createBlockFormat']) },
 	},
 	{
 		displayName: 'Additional Fields',
@@ -312,4 +314,5 @@ export const emailPatternFields: INodeProperties[] = [
 		displayOptions: { show: show(['getAll']) },
 		routing: { send: { type: 'query', property: 'search' } },
 	},
+	...moreEmailPatternFields,
 ];

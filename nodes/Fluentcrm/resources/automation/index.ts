@@ -22,6 +22,7 @@ import {
 	simplify,
 	outputFields,
 } from '../../shared/routing';
+import { moreAutomationFields, moreAutomationOperations } from './more';
 
 type PreSendAction = (
 	this: IExecuteSingleFunctions,
@@ -490,7 +491,8 @@ export const automationOperations: INodeProperties = {
 				postReceive: [refetch(byId, 'funnel'), simplify(AUTOMATION_SIMPLE_FIELDS)],
 			}),
 		},
-	],
+		...moreAutomationOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
 
@@ -512,6 +514,10 @@ export const automationFields: INodeProperties[] = [
 		...automationLocator,
 		displayOptions: {
 			show: show([
+				'getSyncableCounts',
+				'saveEmailAction',
+				'syncNewSteps',
+				'updateStickyNote',
 				'addLabels',
 				'advanceContact',
 				'changeTrigger',
@@ -806,4 +812,5 @@ export const automationFields: INodeProperties[] = [
 		],
 	},
 	...getManyFields(show(['getActivities'])),
+	...moreAutomationFields,
 ];
