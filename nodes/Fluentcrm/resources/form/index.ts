@@ -58,6 +58,18 @@ export const formOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Entry',
+			value: 'getEntry',
+			action: 'Get form entry',
+			description: 'Get one submission of a form, as the contact profile shows it',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/forms/{formId}/entries/{entryId}',
+				rootProperty: 'entry',
+				hint: FORMS_HINT,
+			}),
+		},
+		{
 			name: 'Get Many',
 			value: 'getAll',
 			action: 'Get many forms',
@@ -88,7 +100,17 @@ export const formFields: INodeProperties[] = [
 		default: '',
 		placeholder: 'e.g. 4',
 		description: 'The numeric ID of the form. Get Many returns it.',
-		displayOptions: { show: show(['getEntries']) },
+		displayOptions: { show: show(['getEntries', 'getEntry']) },
+	},
+	{
+		displayName: 'Entry ID',
+		name: 'entryId',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. 12',
+		description: "The numeric ID of the submission: the 'ID' from 'Get Entries'",
+		displayOptions: { show: show(['getEntry']) },
 	},
 	{
 		displayName: 'Title',

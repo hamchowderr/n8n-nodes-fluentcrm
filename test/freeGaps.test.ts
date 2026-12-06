@@ -25,6 +25,8 @@ import {
 	publishedTemplateItems,
 } from '../nodes/Fluentcrm/resources/template/more';
 import { blockBody, blockItems } from '../nodes/Fluentcrm/resources/emailPattern/more';
+import { fieldOptionsQuery, optionItems } from '../nodes/Fluentcrm/resources/report/more';
+import { addonItems, docItems, docOrError } from '../nodes/Fluentcrm/resources/doc';
 
 const node: INode = {
 	id: 'node-1',
@@ -267,3 +269,51 @@ describe('template and pattern extras', () => {
 		});
 	});
 });
+
+describe('report pickers and docs', () => {
+	it('joins the option sets into fields', async () => {
+		const { ctx } = context({ optionSets: ['lists', 'tags'] });
+		const out = await optionsQ(ctx);
+		expect(out.qs).toEqual({ fields: 'lists,tags' });
+	});
+
+	it('splits options into items', async () => {
+		const { ctx } = context({});
+		const out = await optionItems.call(ctx, items({ options: [{ id: 1 }, { id: 2 }] }), ok({}));
+		expect(out.map((i) => i.json)).toEqual([{ id: 1 }, { id: 2 }]);
+		expect(await optionItems.call(ctx, items({ options: {} }), ok({}))).toEqual([]);
+	});
+
+	it('drops article bodies unless asked and filters by title', async () => {
+		const docs = [
+			{ id: 'a', title: 'Email Campaigns', content: '<p>x</p>' },
+			{ id: 'b', title: 'Forms', content: '<p>y</p>' },
+		];
+		const { ctx } = context({ docSearch: 'email' });
+		const out = await docItems.call(ctx, items({ docs }), ok({}));
+		expect(out.map((i) => i.json)).toEqual([{ id: 'a', title: 'Email Campaigns' }]);
+		const { ctx: full } = context({ includeContent: true });
+		expect((await docItems.call(full, items({ docs }), ok({})))[1].json.content).toBe('<p>y</p>');
+	});
+
+	it('throws when the article could not be loaded', async () => {
+		const { ctx } = context({ docId: 'nope' });
+		await expect(
+			docOrError.call(ctx, items({ is_error: true, content: 'sorry' }), ok({})),
+		).rejects.toThrow("couldn't load the article 'nope'");
+	});
+
+	it('keys each add-on', async () => {
+		const { ctx } = context({});
+		const out = await addonItems.call(
+			ctx,
+			items({ addons: { fluentsmtp: { title: 'FluentSMTP' } } }),
+			ok({}),
+		);
+		expect(out[0].json).toEqual({ key: 'fluentsmtp', title: 'FluentSMTP' });
+	});
+});
+
+async function optionsQ(ctx: IExecuteSingleFunctions) {
+	return fieldOptionsQuery.call(ctx, { url: '' });
+}
