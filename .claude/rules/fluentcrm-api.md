@@ -32,6 +32,9 @@ The facts every request has to respect. Full detail and sources: `docs/research/
   - Purchase history shape depends on the store: WooCommerce `{orders:{orders,total}}`, FluentCart `{orders:[]}` (live, 3.3.5, 2026-12-05).
   - `GET /users` reads `roles` with `getSafe(..., 'sanitize_text_field')`, so the documented `roles[]` array filters to nothing (total 0); only a single string works. The node has no role filter on Get Many. `POST /import/users` takes `roles` as a JSON array fine and pages 100 users per call until `has_more` is false (live + source, 3.3.5, 2026-12-05). Not yet reported upstream.
   - Abandoned cart routes answer 500 `plugin_exception` while the feature is off in settings (live, 3.3.5, 2026-12-05).
+  - `POST /setting/auto_subscribe_settings` empties every group it isn't sent; `POST /setting/abandon-cart` keeps only the keys it is sent. The node reads the current settings and merges the changes in (source `SettingsController::saveAutoSubscribeSettings`, `AbandonCart\SettingsController::saveSettings`, 3.3.5, 2026-12-06).
+  - CSV import is two steps: multipart `POST /import/csv-upload` (`file`, `delimiter`, `type`) returns the stored `file` and a suggested `map` of `{csv, table}`; `POST /import/csv-import` takes them and imports 100 rows per `importing_page` until `has_more` is false. `update` must be the string `'true'` (live, 3.3.5, 2026-12-06).
+  - `/setting/system-logs/export` and `POST /setting/audit-logs/export` stream CSV, not JSON. Audit log routes answer 422 until the audit log has been turned on once (live, 3.3.5, 2026-12-06).
   - `POST /forms` needs at least one tag and an existing list (422 otherwise); template keys are `inline_subscribe`, `simple_optin`, `with_name_subscribe` (live, 3.3.5, 2026-12-05).
 - Vault notes: `FluentCRM Developer Reference` (endpoint counts out of date), `reference_fluentcrm_custom_fields_not_numeric`.
 

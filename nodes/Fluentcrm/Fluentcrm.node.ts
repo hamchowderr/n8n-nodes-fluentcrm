@@ -11,6 +11,7 @@ import { customFieldFields, customFieldOperations } from './resources/customFiel
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
 import { docFields, docOperations } from './resources/doc';
+import { importFields, importOperations } from './resources/import';
 import { globalSearchFields, globalSearchOperations } from './resources/globalSearch';
 import { labelFields, labelOperations } from './resources/label';
 import { reportFields, reportOperations } from './resources/report';
@@ -67,6 +68,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Form', value: 'form' },
 					{ name: 'Global Search', value: 'globalSearch' },
 					{ name: 'Help Article', value: 'doc' },
+					{ name: 'Import', value: 'import' },
 					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Report', value: 'report' },
@@ -117,6 +119,8 @@ export class Fluentcrm implements INodeType {
 			...globalSearchFields,
 			docOperations,
 			...docFields,
+			importOperations,
+			...importFields,
 			settingOperations,
 			...settingFields,
 			abandonedCartOperations,
