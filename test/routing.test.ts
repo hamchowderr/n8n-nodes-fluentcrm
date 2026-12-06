@@ -178,6 +178,12 @@ describe('postReceive helpers', () => {
 		expect(plain.map((item) => item.json.id)).toEqual([1, 2]);
 	});
 
+	it('unwrap turns a list of plain values into { value } items', async () => {
+		const { ctx } = context({});
+		const out = await unwrap('codes').call(ctx, items({ codes: ['SAVE10', 7] }), ok({}));
+		expect(out.map((item) => item.json)).toEqual([{ value: 'SAVE10' }, { value: 7 }]);
+	});
+
 	it('simplify follows the Output option', async () => {
 		const input = items({ id: 1, email: 'a@example.com', noise: true, extra: 2 });
 		const simplified = context({ output: 'simplified' }).ctx;
