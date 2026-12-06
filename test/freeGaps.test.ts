@@ -13,6 +13,18 @@ import {
 	quickPinsBody,
 } from '../nodes/Fluentcrm/resources/contact/more';
 import { companyIdQuery } from '../nodes/Fluentcrm/resources/company';
+import { campaignTitleBody, emailPreviewItem } from '../nodes/Fluentcrm/resources/campaign/more';
+import {
+	automationTemplateItems,
+	emailActionBody,
+	fromTemplateBody,
+	testWebhookBody,
+} from '../nodes/Fluentcrm/resources/automation/more';
+import {
+	globalStyleBody,
+	publishedTemplateItems,
+} from '../nodes/Fluentcrm/resources/template/more';
+import { blockBody, blockItems } from '../nodes/Fluentcrm/resources/emailPattern/more';
 
 const node: INode = {
 	id: 'node-1',
@@ -145,5 +157,113 @@ describe('contact extras', () => {
 		const { ctx } = context({ companyId: { __rl: true, mode: 'id', value: '6' } });
 		const out = await companyIdQuery.call(ctx, { url: '', qs: { limit: 5 } });
 		expect(out.qs).toEqual({ limit: 5, company_id: '6' });
+	});
+});
+
+describe('campaign extras', () => {
+	it('sends the title and a reformatted send time', async () => {
+		const { ctx } = context({ newTitle: 'Dec', newScheduledAt: '2026-12-24T09:00:00' });
+		const out = await campaignTitleBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({ title: 'Dec', scheduled_at: '2026-12-24 09:00:00' });
+	});
+
+	it('leaves the send time out when empty', async () => {
+		const { ctx } = context({ newTitle: 'Dec' });
+		const out = await campaignTitleBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({ title: 'Dec' });
+	});
+
+	it('flattens the email preview', async () => {
+		const { ctx } = context({});
+		const out = await emailPreviewItem.call(
+			ctx,
+			items({ info: { id: 5 }, email: { subject: 'Hi' } }),
+			ok({}),
+		);
+		expect(out[0].json).toEqual({ subject: 'Hi', info: { id: 5 } });
+	});
+});
+
+describe('automation extras', () => {
+	it('lists templates', async () => {
+		const { ctx } = context({});
+		const out = await automationTemplateItems.call(
+			ctx,
+			items({ templates: [{ id: 1 }, { id: 2 }] }),
+			ok({}),
+		);
+		expect(out).toHaveLength(2);
+	});
+
+	it('wraps the template URL', async () => {
+		const { ctx } = context({ templateUrl: 'https://fluentcrm.com/t.json' });
+		const out = await fromTemplateBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({ template: { content: 'https://fluentcrm.com/t.json' } });
+	});
+
+	it('parses the email action JSON', async () => {
+		const { ctx } = context({ actionData: '{"campaign":{"email_subject":"S"}}' });
+		const out = await emailActionBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({ action_data: { campaign: { email_subject: 'S' } } });
+	});
+
+	it('rejects broken email action JSON', async () => {
+		const { ctx } = context({ actionData: '{' });
+		await expect(emailActionBody.call(ctx, { url: '' })).rejects.toThrow("isn't valid JSON");
+	});
+
+	it('builds a test webhook with extra settings', async () => {
+		const { ctx } = context({
+			remoteUrl: 'https://example.com/h',
+			sendingMethod: 'POST',
+			requestFormat: 'json',
+			webhookSettings: '{"header_type":"no_headers"}',
+		});
+		const out = await testWebhookBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({
+			data: {
+				remote_url: 'https://example.com/h',
+				sending_method: 'POST',
+				request_format: 'json',
+				body_data_type: 'subscriber_data',
+				header_type: 'no_headers',
+			},
+		});
+	});
+});
+
+describe('template and pattern extras', () => {
+	it('lists published templates by ID and title', async () => {
+		const { ctx } = context({});
+		const out = await publishedTemplateItems.call(
+			ctx,
+			items({ templates: [{ ID: 39, post_title: 'T', post_status: 'publish', post_date: 'd' }] }),
+			ok({}),
+		);
+		expect(out[0].json).toEqual({ id: 39, title: 'T', status: 'publish', created_at: 'd' });
+	});
+
+	it('sends the global style as config', async () => {
+		const { ctx } = context({ styleConfig: '{"content_width":"600"}' });
+		const out = await globalStyleBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({ config: { content_width: '600' } });
+	});
+
+	it('splits a bare array of blocks into items', async () => {
+		const { ctx } = context({});
+		const input = [{ json: [{ id: 1 }, { id: 2 }] as unknown as IDataObject }];
+		const out = await blockItems.call(ctx, input, ok({}));
+		expect(out.map((i) => i.json.id)).toEqual([1, 2]);
+	});
+
+	it('builds a block-format pattern', async () => {
+		const { ctx } = context({ title: 'T', content: 'C', synced: false, blockCategoryIds: '22' });
+		const out = await blockBody.call(ctx, { url: '' });
+		expect(out.body).toEqual({
+			title: 'T',
+			content: 'C',
+			meta: { wp_pattern_sync_status: 'unsynced' },
+			wp_pattern_category: [22],
+		});
 	});
 });

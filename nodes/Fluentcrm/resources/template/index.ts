@@ -14,6 +14,7 @@ import {
 	resolveIdParameter,
 	outputFields,
 } from '../../shared/routing';
+import { moreTemplateFields, moreTemplateOperations } from './more';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
 /** postReceive for Get Library Templates: drops image URLs; `file` is what Get Library Template takes. */
@@ -294,7 +295,8 @@ export const templateOperations: INodeProperties = {
 				postReceive: [savedTemplate],
 			}),
 		},
-	],
+		...moreTemplateOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
 
@@ -464,4 +466,5 @@ export const templateFields: INodeProperties[] = [
 		displayOptions: { show: show(['getBuiltIn']) },
 		routing: { send: { type: 'body', property: 'file' } },
 	},
+	...moreTemplateFields,
 ];

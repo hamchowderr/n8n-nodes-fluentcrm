@@ -19,6 +19,7 @@ import {
 	simplify,
 	outputFields,
 } from '../../shared/routing';
+import { moreCampaignFields, moreCampaignOperations } from './more';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
 type PreSendAction = (
@@ -712,7 +713,8 @@ export const campaignOperations: INodeProperties = {
 				simplifyFields: CAMPAIGN_SIMPLE_FIELDS,
 			}),
 		},
-	],
+		...moreCampaignOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
 
@@ -766,6 +768,14 @@ export const campaignFields: INodeProperties[] = [
 		...campaignLocator,
 		displayOptions: {
 			show: show([
+				'deleteEmails',
+				'getProcessingStat',
+				'getRecipientCount',
+				'getRecipients',
+				'getStatus',
+				'resyncRevenue',
+				'setStep',
+				'updateTitle',
 				'addLabels',
 				'delete',
 				'duplicate',
@@ -1056,4 +1066,5 @@ export const campaignFields: INodeProperties[] = [
 		displayOptions: { show: show(['addLabels', 'removeLabels']) },
 	},
 	...getManyFields(show(['getRevenue', 'getUnsubscribes'])),
+	...moreCampaignFields,
 ];
