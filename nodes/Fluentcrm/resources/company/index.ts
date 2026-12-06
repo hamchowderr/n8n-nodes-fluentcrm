@@ -60,6 +60,15 @@ export const companyIdsBody: PreSendAction = async function (
 	};
 };
 
+/** preSend for Search Unattached Contacts: the chosen company goes in `company_id`. */
+export const companyIdQuery: PreSendAction = async function (
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const companyId = await resolveIdParameter.call(this, 'companyId');
+	return { ...requestOptions, qs: { ...(requestOptions.qs ?? {}), company_id: companyId } };
+};
+
 /** postReceive factory for attach and detach: `{ [flag]: true, count }`. */
 export function contactsChanged(flag: 'attached' | 'detached'): PostReceiveAction {
 	return async function (this: IExecuteSingleFunctions): Promise<INodeExecutionData[]> {
@@ -110,7 +119,9 @@ export const bulkUpdateBody: PreSendAction = async function (
 export const updatedCount: PostReceiveAction = async function (
 	this: IExecuteSingleFunctions,
 ): Promise<INodeExecutionData[]> {
-	return [{ json: { updated: true, count: idList.call(this, 'companyIds', 'Company IDs').length } }];
+	return [
+		{ json: { updated: true, count: idList.call(this, 'companyIds', 'Company IDs').length } },
+	];
 };
 
 export const companyOperations: INodeProperties = {
@@ -180,7 +191,12 @@ export const companyOperations: INodeProperties = {
 			value: 'delete',
 			action: 'Delete company',
 			description: 'Permanently remove a company',
-			routing: operationRouting({ method: 'DELETE', path: GET_PATH, module: companiesModule, deleted: true }),
+			routing: operationRouting({
+				method: 'DELETE',
+				path: GET_PATH,
+				module: companiesModule,
+				deleted: true,
+			}),
 		},
 		{
 			name: 'Get',
@@ -211,6 +227,17 @@ export const companyOperations: INodeProperties = {
 			}),
 		},
 		{
+			name: 'Get Profile Section',
+			value: 'getProfileSection',
+			action: 'Get company profile section',
+			description: 'Get a custom section another plugin adds to the company profile',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/companies/{companyId}/custom_tab_view',
+				module: companiesModule,
+			}),
+		},
+		{
 			name: 'Remove Contacts',
 			value: 'detachContacts',
 			action: 'Remove contacts from company',
@@ -232,6 +259,19 @@ export const companyOperations: INodeProperties = {
 				method: 'GET',
 				path: '/companies/search',
 				module: companiesModule,
+				rootProperty: 'results',
+			}),
+		},
+		{
+			name: 'Search Unattached Contacts',
+			value: 'searchUnattachedContacts',
+			action: 'Search contacts not in company',
+			description: 'Find contacts that are not linked to a company yet',
+			routing: operationRouting({
+				method: 'GET',
+				path: '/companies/search-unattached-contacts',
+				module: companiesModule,
+				preSend: [companyIdQuery],
 				rootProperty: 'results',
 			}),
 		},
@@ -301,7 +341,12 @@ function companyFields(includeName: boolean): INodeProperties[] {
 		},
 		text('Facebook URL', 'facebookUrl', 'facebook_url', 'e.g. https://facebook.com/example'),
 		text('Industry', 'industry', 'industry', 'e.g. Software'),
-		text('LinkedIn URL', 'linkedinUrl', 'linkedin_url', 'e.g. https://linkedin.com/company/example'),
+		text(
+			'LinkedIn URL',
+			'linkedinUrl',
+			'linkedin_url',
+			'e.g. https://linkedin.com/company/example',
+		),
 		text('Logo URL', 'logo', 'logo', 'e.g. https://example.com/logo.png'),
 		...(includeName ? [text('Name', 'name', 'name', 'e.g. Acme Inc')] : []),
 		text('Phone', 'phone', 'phone', 'e.g. +4930123456'),
@@ -318,7 +363,15 @@ export const companyFieldsDescription: INodeProperties[] = [
 	{
 		...companyLocator,
 		displayOptions: {
-			show: show(['attachContacts', 'delete', 'detachContacts', 'setProperty', 'update']),
+			show: show([
+				'attachContacts',
+				'delete',
+				'detachContacts',
+				'getProfileSection',
+				'searchUnattachedContacts',
+				'setProperty',
+				'update',
+			]),
 		},
 	},
 	{
@@ -488,6 +541,38 @@ export const companyFieldsDescription: INodeProperties[] = [
 		default: {},
 		displayOptions: { show: show(['update']) },
 		options: companyFields(true),
+	},
+	{
+		displayName: 'Section',
+		name: 'sectionProvider',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: 'e.g. my_plugin_section',
+		description: 'Key the plugin registered the profile section under',
+		displayOptions: { show: show(['getProfileSection']) },
+		routing: { send: { type: 'query', property: 'section_provider' } },
+	},
+	{
+		displayName: 'Search',
+		name: 'contactSearch',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. nathan',
+		description:
+			'Text to look for in contact names and emails. Leave empty for the newest contacts.',
+		displayOptions: { show: show(['searchUnattachedContacts']) },
+		routing: { send: { type: 'query', property: 'search' } },
+	},
+	{
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 100 },
+		default: 50,
+		description: 'Max number of results to return',
+		displayOptions: { show: show(['searchUnattachedContacts']) },
+		routing: { send: { type: 'query', property: 'limit' } },
 	},
 	...getManyFields(show(['getAll'])),
 	{

@@ -5251,5 +5251,17 @@
 "body": "{message_type, message, template_name, template_language, template_variables:{additionalProperties}}",
 "codes": "200401403404422",
 "resp": "{message, wa_message:{id,thread_id,direction,content,message_content,message_type,template_name,ref_type,ref_id,status,provider_message_id,scheduled_at,sent_at,timestamp,meta,media,created_by,created_at,updated_at}}"
+},
+{
+"g": "contacts",
+"m": "POST",
+"p": "/subscribers/quick-pins",
+"t": "POST Save Contact Quick Pins",
+"d": "Save the lists and tags pinned above the contact list for the current user. Verified in FluentCRM 3.3.5 source (app/Http/Routes/api.php) and live, 2026-12-06.",
+"body": "{pins:[{type,id}]}",
+"resp": "{pins}",
+"cap": "",
+"params": [],
+"codes": "200"
 }
 ]

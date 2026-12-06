@@ -25,6 +25,7 @@ import {
 	outputFields,
 } from '../../shared/routing';
 import { contactFields } from './fields';
+import { moreContactFields, moreContactOperations } from './more';
 import {
 	deletedMany,
 	deleteManyBody,
@@ -364,7 +365,8 @@ export const contactOperations: INodeProperties = {
 				simplifyFields: CONTACT_SIMPLE_FIELDS,
 			}),
 		},
-	],
+		...moreContactOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'create',
 };
 
@@ -383,6 +385,12 @@ export const contactFieldsDescription: INodeProperties[] = [
 				'getPurchaseHistory',
 				'getTrackingEvents',
 				'getUrlClicks',
+				'getDynamicItemView',
+				'getEmailMock',
+				'getInfoWidgets',
+				'getProfileSection',
+				'getSupportTickets',
+				'saveProfileSection',
 				'removeFromLists',
 				'removeTags',
 				'sendDoubleOptIn',
@@ -874,4 +882,5 @@ export const contactFieldsDescription: INodeProperties[] = [
 	...getManyFields(show(['getEmails', 'getTrackingEvents', 'getUrlClicks'])),
 	...localLimitFields(show(['getFormSubmissions', 'getPurchaseHistory'])),
 	...outputFields(show(['getEmails']), EMAIL_FIELDS),
+	...moreContactFields,
 ];
