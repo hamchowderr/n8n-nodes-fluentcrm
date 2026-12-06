@@ -26,7 +26,8 @@ import { fluentApiRequest } from '../../shared/transport';
  * GET /setting/experiments/campaigns, GET /setting/system-logs,
  * GET /setting/system-logs/export, DELETE /setting/system-logs/reset,
  * GET/DELETE /setting/audit-logs, GET /setting/audit-logs/filters,
- * POST /setting/audit-logs/export, GET/POST /setting/abandon-cart.
+ * POST /setting/audit-logs/export, GET/POST /setting/abandon-cart, GET /mcp/status,
+ * POST /mcp/toggle, POST /mcp/install-adapter, POST /mcp/hub/enable, GET /mcp/config-snippet.
  * Not offered: /setting/test (a developer echo route) and POST /setting/reset_db, which
  * only works with the FLUENTCRM_IS_DEV_FEATURES constant and wipes every CRM table.
  */
@@ -336,6 +337,46 @@ function csvRouting(
 }
 
 export const moreSettingOperations: INodePropertyOptions[] = [
+	{
+		name: 'Enable FluentHub MCP',
+		value: 'enableMcpHub',
+		action: 'Enable FluentHub MCP',
+		description: 'Turn on the FluentHub MCP server, or a Fluent plugin on it. Needs FluentHub.',
+		routing: operationRouting({ method: 'POST', path: '/mcp/hub/enable' }),
+	},
+	{
+		name: 'Get MCP Config Snippet',
+		value: 'getMcpSnippet',
+		action: 'Get MCP config snippet',
+		description:
+			"Get the setup command or config that connects an AI app to FluentCRM's MCP server",
+		routing: operationRouting({ method: 'GET', path: '/mcp/config-snippet' }),
+	},
+	{
+		name: 'Get MCP Status',
+		value: 'getMcpStatus',
+		action: 'Get MCP status',
+		description: "Check FluentCRM's MCP server: whether it is on, its endpoint and its tools",
+		routing: operationRouting({ method: 'GET', path: '/mcp/status' }),
+	},
+	{
+		name: 'Install MCP Adapter',
+		value: 'installMcpAdapter',
+		action: 'Install MCP adapter',
+		description: 'Install and activate the WordPress MCP adapter plugin FluentCRM uses',
+		routing: operationRouting({
+			method: 'POST',
+			path: '/mcp/install-adapter',
+			hint: 'Installing plugins needs a user who can install plugins.',
+		}),
+	},
+	{
+		name: 'Set MCP Tools',
+		value: 'toggleMcp',
+		action: 'Set MCP tools',
+		description: "Turn FluentCRM's MCP tools on or off",
+		routing: operationRouting({ method: 'POST', path: '/mcp/toggle' }),
+	},
 	{
 		name: 'Complete Setup Wizard',
 		value: 'completeSetup',
@@ -666,6 +707,43 @@ const SETTINGS_KEYS = [
 ];
 
 export const moreSettingFields: INodeProperties[] = [
+	{
+		displayName: 'MCP Tools On',
+		name: 'mcpEnabled',
+		type: 'boolean',
+		default: true,
+		description: "Whether FluentCRM's MCP tools are on",
+		displayOptions: { show: show(['toggleMcp']) },
+		routing: {
+			send: { type: 'body', property: 'mcp_enabled', value: '={{ $value ? "yes" : "no" }}' },
+		},
+	},
+	{
+		displayName: 'Target',
+		name: 'mcpHubTarget',
+		type: 'string',
+		default: 'hub',
+		description:
+			"'hub' for the FluentHub MCP server itself, or a Fluent plugin's slug to turn on its tools there",
+		displayOptions: { show: show(['enableMcpHub']) },
+		routing: { send: { type: 'body', property: 'target' } },
+	},
+	{
+		displayName: 'AI App',
+		name: 'mcpClient',
+		type: 'options',
+		default: 'claude-code',
+		description: 'Which app the snippet is for',
+		options: [
+			{ name: 'Claude Code', value: 'claude-code' },
+			{ name: 'Claude Desktop', value: 'claude-desktop' },
+			{ name: 'Codex', value: 'codex' },
+			{ name: 'Cursor', value: 'cursor' },
+			{ name: 'Other HTTP Client', value: 'generic' },
+		],
+		displayOptions: { show: show(['getMcpSnippet']) },
+		routing: { send: { type: 'query', property: 'client' } },
+	},
 	{
 		displayName: 'Settings Groups',
 		name: 'settingsKeys',
