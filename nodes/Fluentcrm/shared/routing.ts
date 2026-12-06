@@ -303,7 +303,15 @@ export function unwrap(path: string): PostReceiveAction {
 		items: INodeExecutionData[],
 	): Promise<INodeExecutionData[]> {
 		const value = getPath(items[0]?.json, path);
-		if (Array.isArray(value)) return value.map((json) => ({ json: json as IDataObject }));
+		if (Array.isArray(value)) {
+			// A list of plain values (strings, numbers) becomes one item per value.
+			return value.map((entry) => ({
+				json:
+					entry && typeof entry === 'object' && !Array.isArray(entry)
+						? (entry as IDataObject)
+						: { value: entry as IDataObject[keyof IDataObject] },
+			}));
+		}
 		// A paginator object: its records are in `data`.
 		if (value && typeof value === 'object' && Array.isArray((value as IDataObject).data)) {
 			return recordsAt(items[0]?.json, path).map((json) => ({ json }));
