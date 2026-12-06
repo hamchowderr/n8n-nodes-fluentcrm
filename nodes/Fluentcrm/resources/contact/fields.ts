@@ -118,7 +118,7 @@ export function contactFields(
 			displayName: 'Status',
 			name: 'status',
 			description:
-				'The contact\'s subscription status. Only subscribed contacts get marketing emails.',
+				"The contact's subscription status. Only subscribed contacts get marketing emails.",
 			type: 'options',
 			options: contactStatusOptions,
 			default: 'subscribed',

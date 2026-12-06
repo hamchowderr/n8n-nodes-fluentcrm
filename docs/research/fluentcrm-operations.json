@@ -5329,5 +5329,17 @@
 "cap": "",
 "params": [],
 "codes": "200"
+},
+{
+"g": "settings",
+"m": "POST",
+"p": "/mcp/hub/enable",
+"t": "POST Enable FluentHub MCP",
+"d": "Asks FluentHub (fluent_kit/mcp_hub_enable filter) to turn on its MCP server (target=hub) or a Fluent plugin's tools on it. 403 when refused; an error when FluentHub is absent. Verified in FluentCRM 3.3.5 source (MCPSettingsController::enableHub) and live, 2026-12-06.",
+"body": "{target}",
+"resp": "{hub,message}",
+"cap": "",
+"params": [],
+"codes": "200"
 }
 ]

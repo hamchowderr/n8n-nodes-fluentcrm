@@ -10,6 +10,7 @@ import { contactNoteFields, contactNoteOperations } from './resources/contactNot
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
+import { aiFields, aiOperations } from './resources/ai';
 import { docFields, docOperations } from './resources/doc';
 import { importFields, importOperations } from './resources/import';
 import { globalSearchFields, globalSearchOperations } from './resources/globalSearch';
@@ -56,6 +57,7 @@ export class Fluentcrm implements INodeType {
 				noDataExpression: true,
 				options: [
 					{ name: 'Abandoned Cart', value: 'abandonedCart' },
+					{ name: 'AI', value: 'ai' },
 					{ name: 'Automation', value: 'automation' },
 					{ name: 'Campaign', value: 'campaign' },
 					{ name: 'Company', value: 'company' },
@@ -119,6 +121,8 @@ export class Fluentcrm implements INodeType {
 			...globalSearchFields,
 			docOperations,
 			...docFields,
+			aiOperations,
+			...aiFields,
 			importOperations,
 			...importFields,
 			settingOperations,
