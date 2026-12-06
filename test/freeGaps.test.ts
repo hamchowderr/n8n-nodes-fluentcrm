@@ -9,6 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	adjacentItem,
 	bulkActionBody,
+	bulkUpsertBody,
+	bulkUpsertItems,
 	profileSectionBody,
 	quickPinsBody,
 } from '../nodes/Fluentcrm/resources/contact/more';
@@ -317,3 +319,33 @@ describe('report pickers and docs', () => {
 async function optionsQ(ctx: IExecuteSingleFunctions) {
 	return fieldOptionsQuery.call(ctx, { url: '' });
 }
+
+describe('contact bulk create or update', () => {
+	it('sends the contacts and switches', async () => {
+		const { ctx } = context({ bulkContacts: '[{"email":"a@example.com"}]', bulkForceUpdate: true });
+		expect((await bulkUpsertBody.call(ctx, { url: '' })).body).toEqual({
+			contacts: [{ email: 'a@example.com' }],
+			force_update: true,
+			double_optin: false,
+		});
+	});
+
+	it('rejects an empty list', async () => {
+		const { ctx } = context({ bulkContacts: '[]' });
+		await expect(bulkUpsertBody.call(ctx, { url: '' })).rejects.toThrow("isn't a list of contacts");
+	});
+
+	it('returns one item per contact with its result', async () => {
+		const { ctx } = context({});
+		const out = await bulkUpsertItems.call(
+			ctx,
+			items({ created: [{ id: 1 }], updated: [{ id: 2 }], invalids: [{ email: 'x' }] }),
+			ok({}),
+		);
+		expect(out.map((i) => i.json)).toEqual([
+			{ result: 'created', id: 1 },
+			{ result: 'updated', id: 2 },
+			{ result: 'invalid', email: 'x' },
+		]);
+	});
+});

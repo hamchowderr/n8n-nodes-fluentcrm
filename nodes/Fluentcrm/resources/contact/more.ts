@@ -13,7 +13,7 @@ import { idList, operationRouting } from '../../shared/routing';
 /**
  * Contact routes beyond the record itself: the bulk action endpoint, list
  * navigation, quick pins and the profile panels other plugins add.
- * Routes: POST /subscribers/do-bulk-action, GET /subscribers/prev-next-ids,
+ * Routes: POST /subscribers/do-bulk-action, POST /subscribers/bulk-add-update, GET /subscribers/prev-next-ids,
  * POST /subscribers/quick-pins, GET /subscribers/{id}/emails/template-mock,
  * GET /subscribers/{id}/support-tickets, GET|POST /subscribers/{id}/external_view,
  * GET /subscribers/{id}/info-widgets, GET /subscribers/{id}/dynamic-item-view.
@@ -159,7 +159,64 @@ export async function adjacentItem(
 	];
 }
 
+/** preSend for Bulk Create or Update: `{contacts, force_update, double_optin}`. */
+export async function bulkUpsertBody(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	const raw = this.getNodeParameter('bulkContacts', '[]');
+	let contacts: unknown = raw;
+	if (typeof raw === 'string') {
+		try {
+			contacts = JSON.parse(raw || '[]');
+		} catch {
+			contacts = undefined;
+		}
+	}
+	if (!Array.isArray(contacts) || contacts.length === 0) {
+		throw new NodeOperationError(this.getNode(), "'Contacts' isn't a list of contacts", {
+			description: "Give a JSON array of contacts, each with at least an 'email'.",
+		});
+	}
+	return {
+		...requestOptions,
+		body: {
+			contacts,
+			force_update: this.getNodeParameter('bulkForceUpdate', false) as boolean,
+			double_optin: this.getNodeParameter('bulkDoubleOptin', false) as boolean,
+		},
+	};
+}
+
+/** postReceive for Bulk Create or Update: one item per contact, with what happened to it. */
+export async function bulkUpsertItems(
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	const json = items[0]?.json ?? {};
+	const out: INodeExecutionData[] = [];
+	for (const result of ['created', 'updated', 'invalid'] as const) {
+		const list = json[result === 'invalid' ? 'invalids' : result];
+		if (!Array.isArray(list)) continue;
+		for (const contact of list as IDataObject[]) out.push({ json: { result, ...contact } });
+	}
+	return out;
+}
+
 export const moreContactOperations: INodePropertyOptions[] = [
+	{
+		name: 'Bulk Create or Update',
+		value: 'bulkUpsert',
+		action: 'Bulk create or update contacts',
+		description:
+			'Create or update many contacts in one call, matched by email. Returns one item per contact.',
+		routing: operationRouting({
+			method: 'POST',
+			path: '/subscribers/bulk-add-update',
+			preSend: [bulkUpsertBody],
+			postReceive: [bulkUpsertItems],
+		}),
+	},
 	{
 		name: 'Bulk Action',
 		value: 'bulkAction',
@@ -267,6 +324,33 @@ export const moreContactOperations: INodePropertyOptions[] = [
 ];
 
 export const moreContactFields: INodeProperties[] = [
+	{
+		displayName: 'Contacts',
+		name: 'bulkContacts',
+		type: 'json',
+		required: true,
+		default:
+			'[\n  { "email": "jane@example.com", "first_name": "Jane", "lists": [1], "tags": [2] }\n]',
+		description:
+			"The contacts as a JSON array. Each needs 'email'; other keys are contact fields, plus 'lists' and 'tags' as ID arrays and 'custom_values'.",
+		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
+	},
+	{
+		displayName: 'Update Existing Contacts',
+		name: 'bulkForceUpdate',
+		type: 'boolean',
+		default: false,
+		description: 'Whether contacts that already exist get the new values',
+		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
+	},
+	{
+		displayName: 'Send Double Opt-In Email',
+		name: 'bulkDoubleOptin',
+		type: 'boolean',
+		default: false,
+		description: 'Whether pending contacts get the confirmation email',
+		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
+	},
 	{
 		displayName: 'Action',
 		name: 'bulkAction',
