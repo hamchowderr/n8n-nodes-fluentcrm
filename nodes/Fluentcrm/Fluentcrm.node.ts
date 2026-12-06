@@ -10,6 +10,7 @@ import { contactNoteFields, contactNoteOperations } from './resources/contactNot
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
+import { docFields, docOperations } from './resources/doc';
 import { globalSearchFields, globalSearchOperations } from './resources/globalSearch';
 import { labelFields, labelOperations } from './resources/label';
 import { reportFields, reportOperations } from './resources/report';
@@ -65,6 +66,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'Form', value: 'form' },
 					{ name: 'Global Search', value: 'globalSearch' },
+					{ name: 'Help Article', value: 'doc' },
 					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
 					{ name: 'Report', value: 'report' },
@@ -113,6 +115,8 @@ export class Fluentcrm implements INodeType {
 			...formFields,
 			globalSearchOperations,
 			...globalSearchFields,
+			docOperations,
+			...docFields,
 			settingOperations,
 			...settingFields,
 			abandonedCartOperations,
