@@ -162,7 +162,8 @@ const ops: BuiltOperation[] = [
 		value: 'getCommerceOverview',
 		name: 'Get Commerce Overview',
 		action: 'Get commerce report overview',
-		description: 'Read the overview of a store or course report: what it supports and its totals',
+		description:
+			"Read the overview of a store or course report: what it supports and its totals. 'Get Top Products' pages the top products.",
 		method: 'GET',
 		path: '/commerce-reports/{commerceProvider}',
 		pro: true,
@@ -174,6 +175,8 @@ const ops: BuiltOperation[] = [
 				name: 'with',
 				type: 'options',
 				in: 'query',
+				// FluentCRM reads `with` as an array.
+				key: 'with[0]',
 				default: '',
 				options: [
 					{ name: 'No', value: '' },
@@ -192,8 +195,9 @@ const ops: BuiltOperation[] = [
 					{ name: 'Yes', value: 'yes' },
 				],
 				description: 'Whether to return only the top products',
+				v1Only: true,
 			},
-			...dateRange('top products range'),
+			...dateRange('top products range').map((field) => ({ ...field, v1Only: true })),
 			{
 				displayName: 'Page',
 				name: 'page',
@@ -201,6 +205,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 1,
 				description: 'Top products page',
+				v1Only: true,
 			},
 			{
 				displayName: 'Per Page',
@@ -209,8 +214,24 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 5,
 				description: 'Top products per page',
+				v1Only: true,
 			},
 		],
+	},
+	{
+		value: 'getTopProducts',
+		name: 'Get Top Products',
+		action: 'Get commerce top products',
+		description:
+			'List the products or courses that earned the most from contacts, highest revenue first. Needs the store or course sync on.',
+		method: 'GET',
+		path: '/commerce-reports/{commerceProvider}',
+		pro: true,
+		fixedQuery: { top_products_only: 'yes' },
+		rootProperty: 'report.top_products',
+		pager: { sizeKey: 'per_page', pageSize: 100, mode: 'page', stepKey: 'page' },
+		fields: [PROVIDER],
+		options: [...dateRange('top products range')],
 	},
 	{
 		value: 'getCommerceReport',

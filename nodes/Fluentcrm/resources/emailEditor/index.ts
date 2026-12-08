@@ -165,6 +165,7 @@ const ops: BuiltOperation[] = [
 			'List FluentCart products as the email editor previews them. Empty without FluentCart.',
 		method: 'GET',
 		path: '/editor/cart-products',
+		cap: { sizeKey: 'per_page', max: 20 },
 		options: [
 			{
 				displayName: 'Search',
@@ -189,6 +190,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 3,
 				description: 'How many products to return, 1 to 20',
+				v1Only: true,
 			},
 			{
 				displayName: 'Order By',

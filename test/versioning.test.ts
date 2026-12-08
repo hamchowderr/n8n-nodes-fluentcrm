@@ -10,6 +10,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import { Fluentcrm } from '../nodes/Fluentcrm/Fluentcrm.node';
 import { buildResource, mapFields, type BuiltOperation } from '../nodes/Fluentcrm/shared/builder';
+import { productCount } from '../nodes/Fluentcrm/resources/campaign/pro';
 import { pagedBy } from '../nodes/Fluentcrm/shared/routing';
 import {
 	FROM_V2,
@@ -234,11 +235,11 @@ describe('builder moved options', () => {
 });
 
 describe('pagedBy', () => {
-	function pager(parameters: IDataObject, pages: INodeExecutionData[][]) {
+	function pager(parameters: IDataObject, pages: INodeExecutionData[][], typeVersion = 2) {
 		const makeRoutingRequest = vi.fn();
 		for (const page of pages) makeRoutingRequest.mockResolvedValueOnce(page);
 		const ctx = {
-			...context(2, parameters),
+			...context(typeVersion, parameters),
 			makeRoutingRequest,
 		} as unknown as IExecutePaginationFunctions;
 		const request = {
@@ -322,5 +323,102 @@ describe('pagedBy', () => {
 		expect(out).toHaveLength(3);
 		expect(makeRoutingRequest.mock.calls[0][0].options.qs.before).toBeUndefined();
 		expect(makeRoutingRequest.mock.calls[1][0].options.qs.before).toBe(10);
+	});
+
+	it('makes the old single request on version 1 when paging starts at version 2', async () => {
+		const { ctx, request, makeRoutingRequest } = pager({ returnAll: true }, [items(2)], 1);
+		const out = await pagedBy({
+			sizeKey: 'per_page',
+			pageSize: 2,
+			mode: 'offset',
+			stepKey: 'offset',
+			fromV2: true,
+		}).call(ctx, request);
+		expect(out).toHaveLength(2);
+		expect(makeRoutingRequest).toHaveBeenCalledTimes(1);
+		expect(makeRoutingRequest.mock.calls[0][0]).toBe(request);
+	});
+});
+
+describe('review paging operations', () => {
+	function operation(resource: string, value: string) {
+		const ops = properties.find(
+			(property) =>
+				property.name === 'operation' &&
+				(property.displayOptions?.show?.resource as string[] | undefined)?.includes(resource),
+		);
+		return (ops?.options as Array<{ value: string; routing?: IDataObject }>).find(
+			(option) => option.value === value,
+		);
+	}
+	function showsFor(name: string, resource: string, value: string) {
+		return named(name).filter(
+			(property) =>
+				(property.displayOptions?.show?.resource as string[] | undefined)?.includes(resource) &&
+				(property.displayOptions?.show?.operation as string[] | undefined)?.includes(value),
+		);
+	}
+
+	it.each([
+		['contact', 'search', false],
+		['messageThread', 'getMessages', true],
+		['campaign', 'getLatestPosts', true],
+		['campaign', 'getProducts', true],
+		['report', 'getTopProducts', false],
+	])('%s %s has Return All and Limit', (resource, value, fromV2) => {
+		for (const name of ['returnAll', 'limit']) {
+			const [property] = showsFor(name, resource, value);
+			expect(property).toBeDefined();
+			const version = property.displayOptions?.show?.['@version'];
+			expect(version === undefined ? undefined : JSON.stringify(version)).toBe(
+				fromV2 ? JSON.stringify(FROM_V2['@version']) : undefined,
+			);
+		}
+	});
+
+	it('Get Top Products pages /commerce-reports/{provider} with top_products_only', () => {
+		const option = operation('report', 'getTopProducts');
+		const routing = option?.routing as { request: IDataObject; send: IDataObject };
+		expect(routing.request).toMatchObject({
+			method: 'GET',
+			url: '/commerce-reports/{commerceProvider}',
+		});
+		expect(routing.send.paginate).toBe(true);
+	});
+
+	it('Get Cart Products has a Limit (max 20) sent as per_page and no Return All', () => {
+		const [limit] = showsFor('limit', 'emailEditor', 'getCartProducts');
+		expect(limit.typeOptions?.maxValue).toBe(20);
+		expect(limit.routing?.send).toMatchObject({ type: 'query', property: 'per_page' });
+		expect(showsFor('returnAll', 'emailEditor', 'getCartProducts')).toHaveLength(0);
+	});
+
+	it('old paging options stay on version 1 only', () => {
+		for (const [resource, value, name] of [
+			['messageThread', 'getMessages', 'per_page'],
+			['campaign', 'getLatestPosts', 'offset'],
+			['campaign', 'getProducts', 'per_page'],
+			['emailEditor', 'getCartProducts', 'per_page'],
+		]) {
+			expect(inV2Collection(name, resource, value)).toBe(false);
+		}
+	});
+});
+
+describe('productCount', () => {
+	const request = { url: '/campaigns-pro/products', qs: { taxType: '3' } };
+	it('asks for every product (-1) with Return All', async () => {
+		const out = await productCount.call(context(2, { returnAll: true }), { ...request });
+		expect(out.qs).toEqual({ taxType: '3', per_page: -1 });
+	});
+	it('asks for the limit otherwise', async () => {
+		const out = await productCount.call(context(2, { returnAll: false, limit: 7 }), {
+			...request,
+		});
+		expect(out.qs).toEqual({ taxType: '3', per_page: 7 });
+	});
+	it('leaves version 1 requests alone', async () => {
+		const out = await productCount.call(context(1, { per_page: 10 }), { ...request });
+		expect(out.qs).toEqual({ taxType: '3' });
 	});
 });
