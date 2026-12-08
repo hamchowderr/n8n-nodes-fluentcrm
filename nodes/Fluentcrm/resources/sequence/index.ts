@@ -22,6 +22,7 @@ import {
 } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
 import { CAMPAIGN_FIELDS } from '../campaign';
+import { proSequenceFields, proSequenceLocatorOperations, proSequenceOperations } from './pro';
 
 const show = (operation: string[]) => ({ resource: ['sequence'], operation });
 const GET_PATH = '/sequences/{sequenceId}';
@@ -41,6 +42,12 @@ export const SEQUENCE_SIMPLE_FIELDS = [
 const ids = (value: unknown): number[] =>
 	(Array.isArray(value) ? value : []).map((id) => Number(id)).filter((id) => !Number.isNaN(id));
 
+/** FluentCRM's targeting rows: one `{list, tag}` per list and per tag, the other side 'all'. */
+const rows = (lists: unknown, tags: unknown): IDataObject[] => [
+	...ids(lists).map((list) => ({ list: String(list), tag: 'all' })),
+	...ids(tags).map((tag) => ({ list: 'all', tag: String(tag) })),
+];
+
 /**
  * preSend for Add Contacts: contacts in the chosen lists or tags
  * (`sending_filter: list_tag`), minus the excluded ones, starting at page 1.
@@ -54,11 +61,8 @@ export const addContactsBody: PreSendAction = async function (
 		...requestOptions,
 		body: {
 			sending_filter: 'list_tag',
-			subscribers: {
-				lists: ids(this.getNodeParameter('lists', [])),
-				tags: ids(this.getNodeParameter('tags', [])),
-			},
-			excludedSubscribers: { lists: ids(exclude.lists), tags: ids(exclude.tags) },
+			subscribers: rows(this.getNodeParameter('lists', []), this.getNodeParameter('tags', [])),
+			excludedSubscribers: rows(exclude.lists, exclude.tags),
 			page: 1,
 		},
 	};
@@ -109,7 +113,9 @@ export const finishAddContacts: PostReceiveAction = async function (
 export const removedContacts: PostReceiveAction = async function (
 	this: IExecuteSingleFunctions,
 ): Promise<INodeExecutionData[]> {
-	return [{ json: { removed: true, count: idList.call(this, 'contactIds', 'Contact IDs').length } }];
+	return [
+		{ json: { removed: true, count: idList.call(this, 'contactIds', 'Contact IDs').length } },
+	];
 };
 
 export const sequenceOperations: INodeProperties = {
@@ -123,7 +129,8 @@ export const sequenceOperations: INodeProperties = {
 			name: 'Add Contacts',
 			value: 'addContacts',
 			action: 'Add contacts to email sequence',
-			description: 'Requires FluentCRM Pro. Start the sequence for every contact in the chosen lists or tags.',
+			description:
+				'Requires FluentCRM Pro. Start the sequence for every contact in the chosen lists or tags.',
 			routing: operationRouting({
 				method: 'POST',
 				path: `${GET_PATH}/subscribers`,
@@ -182,7 +189,8 @@ export const sequenceOperations: INodeProperties = {
 			name: 'Get Contacts',
 			value: 'getContacts',
 			action: 'Get contacts in email sequence',
-			description: 'Requires FluentCRM Pro. List the contacts in an email sequence and where each one is.',
+			description:
+				'Requires FluentCRM Pro. List the contacts in an email sequence and where each one is.',
 			routing: operationRouting({
 				method: 'GET',
 				path: `${GET_PATH}/subscribers`,
@@ -230,7 +238,8 @@ export const sequenceOperations: INodeProperties = {
 				preSend: [keepCurrentValue(GET_PATH, 'sequence', '', 'title')],
 			}),
 		},
-	],
+		...proSequenceOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
 
@@ -253,6 +262,7 @@ export const sequenceFields: INodeProperties[] = [
 		...sequenceLocator,
 		displayOptions: {
 			show: show([
+				...proSequenceLocatorOperations,
 				'addContacts',
 				'delete',
 				'duplicate',
@@ -363,4 +373,5 @@ export const sequenceFields: INodeProperties[] = [
 		],
 	},
 	...outputFields(show(['create', 'duplicate', 'get', 'getAll', 'update']), CAMPAIGN_FIELDS),
+	...proSequenceFields,
 ];
