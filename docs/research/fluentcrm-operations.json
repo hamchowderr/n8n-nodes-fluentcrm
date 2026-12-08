@@ -5497,5 +5497,41 @@
 "cap": "",
 "params": [],
 "codes": "200"
+},
+{
+"g": "reports",
+"m": "GET",
+"p": "/reports/campaign-calendar",
+"t": "GET Campaign Calendar",
+"d": "Pro. Email, SMS and WhatsApp campaigns dated by COALESCE(scheduled_at, created_at). Query: date_range[0..1] (max 366 days), types[] (email|sms|whatsapp). Verified in FluentCRM Pro 3.3.5 source, 2026-12-08.",
+"cap": "",
+"body": "",
+"resp": "{campaigns}",
+"params": [],
+"codes": "200"
+},
+{
+"g": "reports",
+"m": "GET",
+"p": "/reports/messaging-performance",
+"t": "GET Messaging Performance",
+"d": "Pro. Totals of attempted, sent, delivered, failed, received. Query: channel, date_range. 404 when the Messaging feature is off. Verified in FluentCRM Pro 3.3.5 source, 2026-12-08.",
+"body": "",
+"resp": "{stats:{totals,percentages}}",
+"cap": "",
+"params": [],
+"codes": "200"
+},
+{
+"g": "reports",
+"m": "GET",
+"p": "/reports/messaging-stats",
+"t": "GET Messaging Stats",
+"d": "Pro. Zero-filled counts per date for sent, failed, received, opt_outs. Query: channel, date_range, metrics[]. 404 when the Messaging feature is off. Verified in FluentCRM Pro 3.3.5 source, 2026-12-08.",
+"body": "",
+"resp": "{stats}",
+"cap": "",
+"params": [],
+"codes": "200"
 }
 ]

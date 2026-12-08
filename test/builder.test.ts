@@ -8,6 +8,12 @@ import {
 } from '../nodes/Fluentcrm/shared/builder';
 import { managerItems, messagingSettingsBody } from '../nodes/Fluentcrm/resources/setting/pro';
 import { segmentBody } from '../nodes/Fluentcrm/resources/dynamicSegment';
+import { selectionLoop, selectionPreSend } from '../nodes/Fluentcrm/resources/campaign/pro';
+import {
+	emailDataBody,
+	generatedEmailBody,
+	settingsBody,
+} from '../nodes/Fluentcrm/resources/recurringCampaign';
 import { exportRows, filterType } from '../nodes/Fluentcrm/resources/contact/export';
 
 const node: INode = {
@@ -259,6 +265,157 @@ describe('dynamic segments and contact export', () => {
 			method: 'POST',
 			url: '/subscribers-export',
 			body: { columns: ['id', 'email'], tags: ['1'], page: 2 },
+		});
+	});
+});
+
+describe('Pro campaign actions and recurring campaigns', () => {
+	it('builds a matching selection and loops over batches', async () => {
+		const { ctx, request } = context(
+			{
+				campaignId: 9,
+				tagAction: 'add_tags',
+				tagIdsToChange: '3, 7',
+				recipientFilter: 'click',
+				tagRecipientsOptions: { linkIds: '4', recipientSearch: 'lab' },
+			},
+			[{ statusCode: 200, body: { processed_count: 1, skipped_count: 1, has_more: false } }],
+		);
+		const sent = await selectionPreSend('tagRecipients').call(ctx, { method: 'POST', url: '/x' });
+		expect(sent.body).toEqual({
+			selection: { mode: 'matching', filter_type: 'click', search: 'lab', link_ids: [4] },
+			action_type: 'add_tags',
+			tags: [3, 7],
+		});
+		const out = await selectionLoop('tagRecipients').call(
+			ctx,
+			[
+				{
+					json: {
+						processed_count: 2,
+						skipped_count: 0,
+						has_more: true,
+						next_after_id: 50,
+						max_email_id: 90,
+					},
+				},
+			],
+			{ statusCode: 200, headers: {}, body: {} },
+		);
+		expect(out[0].json).toEqual({ processed_count: 3, skipped_count: 1, batches: 2 });
+		expect(request.mock.calls[0][1]).toMatchObject({
+			url: '/campaigns-pro/9/tag-actions',
+			body: { after_id: 50, max_email_id: 90, tags: [3, 7] },
+		});
+	});
+
+	it('picks emails by ID when given', async () => {
+		const { ctx } = context({
+			recipientFilter: 'all',
+			resendEmailsOptions: { emailIds: '101, x, 102' },
+		});
+		const sent = await selectionPreSend('resendEmails').call(ctx, {});
+		expect(sent.body).toEqual({ selection: { mode: 'ids', email_ids: [101, 102] } });
+	});
+
+	it('merges recurring settings over the current campaign', async () => {
+		const { ctx } = context(
+			{
+				recurringCampaignId: 4,
+				recurringNewTitle: '',
+				recurringSettingsChanges: '{"scheduling_settings":{"time":"10:00"}}',
+			},
+			[
+				{
+					statusCode: 200,
+					body: {
+						campaign: {
+							title: 'Digest',
+							settings: {
+								scheduling_settings: { type: 'weekly', day: 'mon', time: '09:00' },
+								sending_conditions: [],
+							},
+						},
+					},
+				},
+			],
+		);
+		const out = await settingsBody.call(ctx, {});
+		expect(out.body).toEqual({
+			campaign: {
+				title: 'Digest',
+				settings: {
+					scheduling_settings: { type: 'weekly', day: 'mon', time: '10:00' },
+					sending_conditions: [],
+				},
+			},
+		});
+	});
+
+	it('keeps current email content that is not set', async () => {
+		const { ctx } = context(
+			{
+				recurringCampaignId: 4,
+				recurringSubject: 'New subject',
+				recurringBody: '',
+				updateEmailContentOptions: {},
+			},
+			[
+				{
+					statusCode: 200,
+					body: {
+						campaign: {
+							title: 'Digest',
+							email_subject: 'Old',
+							email_body: '<p>Hi</p>',
+							settings: { a: 1 },
+						},
+					},
+				},
+			],
+		);
+		const out = await emailDataBody.call(ctx, {});
+		expect(out.body).toMatchObject({
+			campaign_id: 4,
+			campaign: {
+				title: 'Digest',
+				email_subject: 'New subject',
+				email_body: '<p>Hi</p>',
+				settings: { a: 1 },
+			},
+		});
+	});
+
+	it('sends the current settings with a recurring email change', async () => {
+		const { ctx } = context(
+			{
+				recurringCampaignId: 4,
+				recurringEmailId: 8,
+				recurringEmailStep: 'review',
+				recurringEmailSubject: '',
+				recurringEmailScheduledAt: '2026-12-09T08:30:00',
+				recurringEmailStatus: 'draft',
+			},
+			[
+				{
+					statusCode: 200,
+					body: {
+						email: { email_subject: 'Week 49', settings: { s: 1 }, design_template: 'simple' },
+					},
+				},
+			],
+		);
+		const out = await generatedEmailBody.call(ctx, {});
+		expect(out.body).toEqual({
+			step: 'review',
+			email: {
+				id: 8,
+				settings: { s: 1 },
+				design_template: 'simple',
+				email_subject: 'Week 49',
+				scheduled_at: '2026-12-09 08:30:00',
+				status: 'draft',
+			},
 		});
 	});
 });

@@ -38,6 +38,8 @@ export interface FieldSpec {
 	jsonArray?: boolean;
 	/** For 'string': a comma-separated list sent as an array. */
 	list?: boolean;
+	/** For 'dateTime': send only the date, `Y-m-d`. */
+	dateOnly?: boolean;
 	/** For 'string': a multi-line box. */
 	rows?: number;
 	/** Send the value even when empty (an empty string, 0 or false). */
@@ -134,6 +136,7 @@ function isEmpty(value: unknown): boolean {
 
 function convert(context: IExecuteSingleFunctions, field: FieldSpec, raw: unknown): unknown {
 	if (field.type === 'json') return parseJsonValue(context, field, raw);
+	if (field.type === 'dateTime' && field.dateOnly) return raw ? String(raw).slice(0, 10) : raw;
 	if (field.type === 'string' && field.list) {
 		return String(raw ?? '')
 			.split(',')

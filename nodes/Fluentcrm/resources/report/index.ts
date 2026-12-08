@@ -13,6 +13,7 @@ import {
 	outputFields,
 } from '../../shared/routing';
 import { moreReportFields, moreReportOperations } from './more';
+import { proReportFields, proReportOperations } from './pro';
 import { EMAIL_FIELDS, EMAIL_SIMPLE_FIELDS } from '../../shared/descriptions';
 import { automationLocator } from '../automation';
 
@@ -297,6 +298,7 @@ export const reportOperations: INodeProperties = {
 			}),
 		},
 		...moreReportOperations,
+		...proReportOperations,
 	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'getDashboard',
 };
@@ -438,4 +440,5 @@ export const reportFields: INodeProperties[] = [
 	...getManyFields(show(['getAutomations', 'getByList', 'getByTag', 'getCampaigns', 'getEmails'])),
 	...outputFields(show(['getEmails']), EMAIL_FIELDS),
 	...moreReportFields,
+	...proReportFields,
 ];

@@ -20,6 +20,7 @@ import {
 	outputFields,
 } from '../../shared/routing';
 import { moreCampaignFields, moreCampaignOperations } from './more';
+import { proCampaignFields, proCampaignLocatorOperations, proCampaignOperations } from './pro';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 
 type PreSendAction = (
@@ -714,6 +715,7 @@ export const campaignOperations: INodeProperties = {
 			}),
 		},
 		...moreCampaignOperations,
+		...proCampaignOperations,
 	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
@@ -768,6 +770,7 @@ export const campaignFields: INodeProperties[] = [
 		...campaignLocator,
 		displayOptions: {
 			show: show([
+				...proCampaignLocatorOperations,
 				'deleteEmails',
 				'getProcessingStat',
 				'getRecipientCount',
@@ -1067,4 +1070,5 @@ export const campaignFields: INodeProperties[] = [
 	},
 	...getManyFields(show(['getRevenue', 'getUnsubscribes'])),
 	...moreCampaignFields,
+	...proCampaignFields,
 ];

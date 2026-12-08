@@ -10,6 +10,8 @@ import { contactNoteFields, contactNoteOperations } from './resources/contactNot
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { dynamicSegmentFields, dynamicSegmentOperations } from './resources/dynamicSegment';
 import { emailEditorFields, emailEditorOperations } from './resources/emailEditor';
+import { recurringCampaignFields, recurringCampaignOperations } from './resources/recurringCampaign';
+import { smartLinkFields, smartLinkOperations } from './resources/smartLink';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
 import { aiFields, aiOperations } from './resources/ai';
@@ -77,9 +79,11 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Import', value: 'import' },
 					{ name: 'Label', value: 'label' },
 					{ name: 'List', value: 'list' },
+					{ name: 'Recurring Campaign', value: 'recurringCampaign' },
 					{ name: 'Report', value: 'report' },
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Setting', value: 'setting' },
+					{ name: 'Smart Link', value: 'smartLink' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Template', value: 'template' },
 					{ name: 'Webhook', value: 'webhook' },
@@ -117,6 +121,10 @@ export class Fluentcrm implements INodeType {
 			...webhookFields,
 			dynamicSegmentOperations,
 			...dynamicSegmentFields,
+			recurringCampaignOperations,
+			...recurringCampaignFields,
+			smartLinkOperations,
+			...smartLinkFields,
 			emailEditorOperations,
 			...emailEditorFields,
 			emailPatternOperations,
