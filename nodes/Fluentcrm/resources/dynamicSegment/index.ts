@@ -123,9 +123,9 @@ const ops: BuiltOperation[] = [
 				in: 'path',
 				default: 'custom_segment',
 				options: [
+					{ name: 'AffiliateWP Affiliates', value: 'affiliate_wp' },
 					{ name: 'Custom Segment', value: 'custom_segment' },
 					{ name: 'Easy Digital Downloads Customers', value: 'edd_customers' },
-					{ name: 'AffiliateWP Affiliates', value: 'affiliate_wp' },
 					{ name: 'Paid Memberships Pro Members', value: 'pmpro_memberships' },
 					{ name: 'WooCommerce Active Subscribers', value: 'wc_active_subscription_customers' },
 					{ name: 'WooCommerce Customers', value: 'wc_customers' },
