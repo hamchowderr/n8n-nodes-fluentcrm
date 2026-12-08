@@ -89,6 +89,15 @@ describe('fluentApiError', () => {
 });
 
 describe('validationMessages', () => {
+	it('ignores a saved record sent with a failed send', () => {
+		expect(
+			validationMessages({
+				message: 'The provider returned an unexpected response.',
+				sent_message: { id: 7, status: 'failed', content: 'Hi' },
+			}),
+		).toEqual([]);
+	});
+
 	it('flattens field → rule → message', () => {
 		expect(validationMessages({ errors: { title: { required: 'Title is required' } } })).toEqual([
 			'title: Title is required',
