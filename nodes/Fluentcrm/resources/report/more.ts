@@ -7,6 +7,7 @@ import type {
 	INodePropertyOptions,
 } from 'n8n-workflow';
 import { operationRouting } from '../../shared/routing';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /**
  * Report routes that feed the admin's pickers and health checks.
@@ -187,17 +188,25 @@ export const moreReportFields: INodeProperties[] = [
 		displayOptions: { show: show(['getCascadeOptions']) },
 		routing: { send: { type: 'query', property: 'provider' } },
 	},
-	{
-		displayName: 'Search',
-		name: 'optionSearch',
-		type: 'string',
-		default: '',
-		description: 'Only return choices whose name matches this text',
-		displayOptions: {
-			show: show(['getLookupOptions', 'getTaxonomyTerms', 'getCampaignOptions']),
-		},
-		routing: { send: { type: 'query', property: 'search' } },
-	},
+	...movedIntoCollection({
+		collection: 'optionFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getLookupOptions', 'getTaxonomyTerms', 'getCampaignOptions']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'optionSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return choices whose name matches this text',
+				displayOptions: {
+					show: show(['getLookupOptions', 'getTaxonomyTerms', 'getCampaignOptions']),
+				},
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
 	{
 		displayName: 'Limit',
 		name: 'campaignOptionsLimit',

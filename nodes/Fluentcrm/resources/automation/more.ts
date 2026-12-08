@@ -8,6 +8,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { addToBody, idListBody, operationRouting } from '../../shared/routing';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Automation routes beyond the editor basics: FluentCRM's ready-made
@@ -22,8 +23,12 @@ import { addToBody, idListBody, operationRouting } from '../../shared/routing';
 
 const show = (operation: string[]) => ({ resource: ['automation'], operation });
 
-function parseJson(context: IExecuteSingleFunctions, name: string, label: string): IDataObject {
-	const raw = context.getNodeParameter(name, '{}');
+function parseJson(
+	context: IExecuteSingleFunctions,
+	name: string,
+	label: string,
+	raw: unknown = context.getNodeParameter(name, '{}'),
+): IDataObject {
 	if (typeof raw !== 'string') return (raw as IDataObject) ?? {};
 	try {
 		return JSON.parse(raw || '{}') as IDataObject;
@@ -72,7 +77,12 @@ export async function testWebhookBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const extra = parseJson(this, 'webhookSettings', 'Webhook Settings');
+	const extra = parseJson(
+		this,
+		'webhookSettings',
+		'Webhook Settings',
+		optionalParameter(this, 'webhookSettings', 'sendTestWebhookOptions', '{}'),
+	);
 	return {
 		...requestOptions,
 		body: {
@@ -292,13 +302,21 @@ export const moreAutomationFields: INodeProperties[] = [
 		],
 		displayOptions: { show: show(['sendTestWebhook']) },
 	},
-	{
-		displayName: 'Webhook Settings',
-		name: 'webhookSettings',
-		type: 'json',
-		default: '{}',
-		description:
-			'Other Outgoing Webhook step settings as JSON, e.g. body_data_type, body_data_values, header_type, header_data',
-		displayOptions: { show: show(['sendTestWebhook']) },
-	},
+	...movedIntoCollection({
+		collection: 'sendTestWebhookOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['sendTestWebhook']),
+		moved: [
+			{
+				displayName: 'Webhook Settings',
+				name: 'webhookSettings',
+				type: 'json',
+				default: '{}',
+				description:
+					'Other Outgoing Webhook step settings as JSON, e.g. body_data_type, body_data_values, header_type, header_data',
+				displayOptions: { show: show(['sendTestWebhook']) },
+			},
+		],
+	}),
 ];

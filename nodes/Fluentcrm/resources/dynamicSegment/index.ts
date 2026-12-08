@@ -139,8 +139,10 @@ const ops: BuiltOperation[] = [
 				name: 'segmentContactsId',
 				type: 'number',
 				in: 'path',
+				required: true,
+				showWhen: { segmentSlug: ['custom_segment'] },
 				default: 0,
-				description: "The custom segment's ID. Use 0 for a built-in segment.",
+				description: "The custom segment's ID. 'Get Many' lists them.",
 			},
 		],
 		options: [
@@ -203,7 +205,7 @@ const ops: BuiltOperation[] = [
 				key: 'filters',
 				jsonArray: true,
 				default: FILTERS_DEFAULT,
-				description: ', Empty counts every contact',
+				description: `${FILTERS_HINT} Empty counts every contact.`,
 			},
 		],
 	},
@@ -276,4 +278,17 @@ export const dynamicSegmentOperations: INodeProperties = {
 	default: 'getAll',
 };
 
-export const dynamicSegmentFields: INodeProperties[] = built.fields;
+export const dynamicSegmentFields: INodeProperties[] = [
+	...built.fields,
+	{
+		// Built-in segments have no ID; the route takes 0 in its place.
+		displayName: 'Segment ID',
+		name: 'segmentContactsId',
+		type: 'hidden',
+		default: 0,
+		displayOptions: {
+			show: { resource: ['dynamicSegment'], operation: ['getContacts'] },
+			hide: { segmentSlug: ['custom_segment'] },
+		},
+	},
+];

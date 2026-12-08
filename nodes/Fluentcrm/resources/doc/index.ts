@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { applyLimit, localLimitFields, operationRouting } from '../../shared/routing';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Docs: FluentCRM's help articles, as the admin's in-app library shows them.
@@ -21,8 +22,8 @@ export async function docItems(
 ): Promise<INodeExecutionData[]> {
 	const docs = items[0]?.json.docs;
 	if (!Array.isArray(docs)) return [];
-	const withContent = this.getNodeParameter('includeContent', false) as boolean;
-	const search = String(this.getNodeParameter('docSearch', '') ?? '')
+	const withContent = optionalParameter(this, 'includeContent', 'getAllOptions', false);
+	const search = String(optionalParameter(this, 'docSearch', 'getAllOptions', '') ?? '')
 		.trim()
 		.toLowerCase();
 	return (docs as IDataObject[])
@@ -123,21 +124,29 @@ export const docFields: INodeProperties[] = [
 		description: "The article's slug: the 'ID' from 'Get Many'",
 		displayOptions: { show: show(['get']) },
 	},
-	{
-		displayName: 'Search',
-		name: 'docSearch',
-		type: 'string',
-		default: '',
-		description: 'Only return articles whose title contains this text',
-		displayOptions: { show: show(['getAll']) },
-	},
-	{
-		displayName: 'Include Content',
-		name: 'includeContent',
-		type: 'boolean',
-		default: false,
-		description: "Whether to include each article's HTML body (large)",
-		displayOptions: { show: show(['getAll']) },
-	},
+	...movedIntoCollection({
+		collection: 'getAllOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['getAll']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'docSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return articles whose title contains this text',
+				displayOptions: { show: show(['getAll']) },
+			},
+			{
+				displayName: 'Include Content',
+				name: 'includeContent',
+				type: 'boolean',
+				default: false,
+				description: "Whether to include each article's HTML body (large)",
+				displayOptions: { show: show(['getAll']) },
+			},
+		],
+	}),
 	...localLimitFields(show(['getAll'])),
 ];

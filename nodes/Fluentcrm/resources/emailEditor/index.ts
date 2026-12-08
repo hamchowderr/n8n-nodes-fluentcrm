@@ -26,6 +26,10 @@ const PATTERN_FIELDS = [
 		rows: 6,
 		description: 'The pattern as WordPress block markup',
 	},
+];
+
+/** Optional pattern settings: top level on node version 1, in Options from version 2. */
+const PATTERN_OPTIONS = [
 	{
 		displayName: 'Sync Status',
 		name: 'patternSyncStatus',
@@ -38,6 +42,7 @@ const PATTERN_FIELDS = [
 			{ name: 'Unsynced', value: 'unsynced' },
 		],
 		description: 'Whether copies of the pattern follow changes to it',
+		moved: true,
 	},
 	{
 		displayName: 'Category IDs',
@@ -48,6 +53,7 @@ const PATTERN_FIELDS = [
 		placeholder: 'e.g. 3',
 		description:
 			"Pattern category IDs, comma-separated. FluentCRM keeps the first. 'Get Pattern Categories' lists them.",
+		moved: true,
 	},
 ];
 
@@ -89,6 +95,7 @@ const ops: BuiltOperation[] = [
 			},
 			...PATTERN_FIELDS,
 		],
+		options: PATTERN_OPTIONS,
 	},
 	{
 		value: 'updatePattern',
@@ -97,8 +104,8 @@ const ops: BuiltOperation[] = [
 		description: 'Change a saved block pattern. Fields left empty keep their value.',
 		method: 'PUT',
 		path: '/editor-patterns/{editorPatternId}',
-		fields: [
-			PATTERN_ID,
+		fields: [PATTERN_ID, ...PATTERN_FIELDS],
+		options: [
 			{
 				displayName: 'Title',
 				name: 'patternNewTitle',
@@ -106,8 +113,9 @@ const ops: BuiltOperation[] = [
 				default: '',
 				key: 'title',
 				description: 'The new name of the pattern',
+				moved: true,
 			},
-			...PATTERN_FIELDS,
+			...PATTERN_OPTIONS,
 		],
 	},
 	{

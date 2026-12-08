@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { operationRouting } from '../../shared/routing';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /**
  * FluentCRM's built-in AI writing helpers and their settings.
@@ -224,26 +225,46 @@ export const aiFields: INodeProperties[] = [
 		name: 'aiContent',
 		type: 'string',
 		typeOptions: { rows: 4 },
+		required: true,
 		default: '',
-		description: "The text to work on. For 'Custom Prompt' it can be empty.",
-		displayOptions: { show: show(['generate']) },
+		description: 'The text to work on',
+		displayOptions: { show: show(['generate']), hide: { aiAction: ['custom'] } },
 		routing: { send: { type: 'body', property: 'content' } },
 	},
 	{
-		displayName: 'Tone',
-		name: 'aiTone',
+		displayName: 'Text',
+		name: 'aiContent',
 		type: 'string',
+		typeOptions: { rows: 4 },
 		default: '',
-		placeholder: 'e.g. friendly',
-		description: 'The tone of voice to write in',
-		displayOptions: { show: show(['generate']) },
-		routing: { send: { type: 'body', property: 'tone' } },
+		description: "The text the prompt works on, if any. 'Custom Prompt' can run without it.",
+		displayOptions: { show: { ...show(['generate']), aiAction: ['custom'] } },
+		routing: { send: { type: 'body', property: 'content' } },
 	},
+	...movedIntoCollection({
+		collection: 'generateOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['generate']),
+		moved: [
+			{
+				displayName: 'Tone',
+				name: 'aiTone',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. friendly',
+				description: 'The tone of voice to write in',
+				displayOptions: { show: show(['generate']) },
+				routing: { send: { type: 'body', property: 'tone' } },
+			},
+		],
+	}),
 	{
 		displayName: 'Prompt',
 		name: 'aiPrompt',
 		type: 'string',
 		typeOptions: { rows: 3 },
+		required: true,
 		default: '',
 		description: "The instruction for 'Custom Prompt'",
 		displayOptions: { show: { ...show(['generate']), aiAction: ['custom'] } },

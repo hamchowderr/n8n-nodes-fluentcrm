@@ -5,6 +5,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { operationRouting } from '../../shared/routing';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /** Global search: the admin search box. Route: GET /global-search. */
 
@@ -64,20 +65,28 @@ export const globalSearchFields: INodeProperties[] = [
 		displayOptions: { show: { resource: ['globalSearch'], operation: ['search'] } },
 		routing: { send: { type: 'query', property: 'search' } },
 	},
-	{
-		displayName: 'Search In',
-		name: 'scope',
-		type: 'options',
-		options: [
-			{ name: 'Automations', value: 'funnels' },
-			{ name: 'Campaigns', value: 'campaigns' },
-			{ name: 'Companies', value: 'companies' },
-			{ name: 'Contacts', value: 'subscribers' },
-			{ name: 'Everything', value: 'all' },
+	...movedIntoCollection({
+		collection: 'searchOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: { resource: ['globalSearch'], operation: ['search'] },
+		moved: [
+			{
+				displayName: 'Search In',
+				name: 'scope',
+				type: 'options',
+				options: [
+					{ name: 'Automations', value: 'funnels' },
+					{ name: 'Campaigns', value: 'campaigns' },
+					{ name: 'Companies', value: 'companies' },
+					{ name: 'Contacts', value: 'subscribers' },
+					{ name: 'Everything', value: 'all' },
+				],
+				default: 'all',
+				description: 'Which kinds of records to search',
+				displayOptions: { show: { resource: ['globalSearch'], operation: ['search'] } },
+				routing: { send: { type: 'query', property: 'scope' } },
+			},
 		],
-		default: 'all',
-		description: 'Which kinds of records to search',
-		displayOptions: { show: { resource: ['globalSearch'], operation: ['search'] } },
-		routing: { send: { type: 'query', property: 'scope' } },
-	},
+	}),
 ];

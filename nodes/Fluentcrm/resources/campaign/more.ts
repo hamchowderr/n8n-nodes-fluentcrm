@@ -14,6 +14,7 @@ import {
 	outputFields,
 	simplify,
 } from '../../shared/routing';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Campaign routes beyond create, send and report: title, wizard step,
@@ -33,7 +34,7 @@ export async function campaignTitleBody(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body: IDataObject = { title: this.getNodeParameter('newTitle') };
-	const scheduledAt = this.getNodeParameter('newScheduledAt', '') as string;
+	const scheduledAt = optionalParameter<string>(this, 'newScheduledAt', 'updateTitleOptions', '');
 	if (scheduledAt) body.scheduled_at = scheduledAt.replace('T', ' ').slice(0, 19);
 	return { ...requestOptions, body };
 }
@@ -193,24 +194,40 @@ export const moreCampaignFields: INodeProperties[] = [
 		description: 'The new campaign name',
 		displayOptions: { show: show(['updateTitle']) },
 	},
-	{
-		displayName: 'New Send Time',
-		name: 'newScheduledAt',
-		type: 'dateTime',
-		default: '',
-		description:
-			"For a scheduled campaign, the new send time in the site's time zone. Leave empty to keep it.",
-		displayOptions: { show: show(['updateTitle']) },
-	},
-	{
-		displayName: 'Search',
-		name: 'recipientSearch',
-		type: 'string',
-		default: '',
-		description: 'Only return recipients whose name or email matches this text',
-		displayOptions: { show: show(['getRecipients']) },
-		routing: { send: { type: 'query', property: 'search' } },
-	},
+	...movedIntoCollection({
+		collection: 'updateTitleOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['updateTitle']),
+		moved: [
+			{
+				displayName: 'New Send Time',
+				name: 'newScheduledAt',
+				type: 'dateTime',
+				default: '',
+				description:
+					"For a scheduled campaign, the new send time in the site's time zone. Leave empty to keep it.",
+				displayOptions: { show: show(['updateTitle']) },
+			},
+		],
+	}),
+	...movedIntoCollection({
+		collection: 'getRecipientsFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getRecipients']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'recipientSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return recipients whose name or email matches this text',
+				displayOptions: { show: show(['getRecipients']) },
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
 	...getManyFields(show(['getRecipients'])),
 	...outputFields(show(['getRecipients']), CONTACT_FIELDS),
 ];

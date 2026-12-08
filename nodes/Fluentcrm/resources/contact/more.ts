@@ -9,6 +9,7 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 import { contactStatusOptions, contactTypeOptions } from '../../shared/descriptions';
 import { idList, operationRouting } from '../../shared/routing';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Contact routes beyond the record itself: the bulk action endpoint, list
@@ -182,8 +183,8 @@ export async function bulkUpsertBody(
 		...requestOptions,
 		body: {
 			contacts,
-			force_update: this.getNodeParameter('bulkForceUpdate', false) as boolean,
-			double_optin: this.getNodeParameter('bulkDoubleOptin', false) as boolean,
+			force_update: optionalParameter(this, 'bulkForceUpdate', 'bulkUpsertOptions', false),
+			double_optin: optionalParameter(this, 'bulkDoubleOptin', 'bulkUpsertOptions', false),
 		},
 	};
 }
@@ -335,22 +336,30 @@ export const moreContactFields: INodeProperties[] = [
 			"The contacts as a JSON array. Each needs 'email'; other keys are contact fields, plus 'lists' and 'tags' as ID arrays and 'custom_values'.",
 		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
 	},
-	{
-		displayName: 'Update Existing Contacts',
-		name: 'bulkForceUpdate',
-		type: 'boolean',
-		default: false,
-		description: 'Whether contacts that already exist get the new values',
-		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
-	},
-	{
-		displayName: 'Send Double Opt-In Email',
-		name: 'bulkDoubleOptin',
-		type: 'boolean',
-		default: false,
-		description: 'Whether pending contacts get the confirmation email',
-		displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
-	},
+	...movedIntoCollection({
+		collection: 'bulkUpsertOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['bulkUpsert']),
+		moved: [
+			{
+				displayName: 'Update Existing Contacts',
+				name: 'bulkForceUpdate',
+				type: 'boolean',
+				default: false,
+				description: 'Whether contacts that already exist get the new values',
+				displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
+			},
+			{
+				displayName: 'Send Double Opt-In Email',
+				name: 'bulkDoubleOptin',
+				type: 'boolean',
+				default: false,
+				description: 'Whether pending contacts get the confirmation email',
+				displayOptions: { show: { resource: ['contact'], operation: ['bulkUpsert'] } },
+			},
+		],
+	}),
 	{
 		displayName: 'Action',
 		name: 'bulkAction',
@@ -569,16 +578,24 @@ export const moreContactFields: INodeProperties[] = [
 		displayOptions: { show: show(['getDynamicItemView']) },
 		routing: { send: { type: 'query', property: 'params[id]' } },
 	},
-	{
-		displayName: 'Widget',
-		name: 'byWidget',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. event_tracking',
-		description: 'Key of one widget to get. Leave empty for all widgets.',
-		displayOptions: { show: show(['getInfoWidgets']) },
-		routing: { send: { type: 'query', property: 'by_widget' } },
-	},
+	...movedIntoCollection({
+		collection: 'getInfoWidgetsOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['getInfoWidgets']),
+		moved: [
+			{
+				displayName: 'Widget',
+				name: 'byWidget',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. event_tracking',
+				description: 'Key of one widget to get. Leave empty for all widgets.',
+				displayOptions: { show: show(['getInfoWidgets']) },
+				routing: { send: { type: 'query', property: 'by_widget' } },
+			},
+		],
+	}),
 	{
 		displayName: 'Section',
 		name: 'sectionProvider',

@@ -9,7 +9,14 @@ import type {
 	PreSendAction,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { applyLimit, getManyFields, localLimitFields, operationRouting } from './routing';
+import {
+	applyLimit,
+	getManyFields,
+	localLimitFields,
+	operationRouting,
+	type PagerSpec,
+} from './routing';
+import { movedIntoCollection, nodeVersion } from './versioning';
 
 /**
  * A small table builder for operations whose request is a flat mapping of
@@ -44,6 +51,10 @@ export interface FieldSpec {
 	rows?: number;
 	/** Send the value even when empty (an empty string, 0 or false). */
 	sendEmpty?: boolean;
+	/** Show the field only when these other parameters have these values. */
+	showWhen?: Record<string, Array<string | number | boolean>>;
+	/** In `options`: a top-level field on node version 1, moved into the collection on version 2. */
+	moved?: boolean;
 }
 
 export interface BuiltOperation {
@@ -67,6 +78,8 @@ export interface BuiltOperation {
 	deleted?: boolean;
 	/** 'paged': Return All/Limit with page/per_page. 'local': one answer, cut locally. */
 	list?: 'paged' | 'local';
+	/** Return All/Limit for a route that pages its own way (offset, cursor, small pages). */
+	pager?: PagerSpec;
 	hint?: string;
 	module?: string;
 	simplifyFields?: string[];
@@ -174,8 +187,10 @@ export function mapFields(op: BuiltOperation): PreSendAction {
 		const optionValues = (
 			op.options?.length ? (this.getNodeParameter(`${op.value}Options`, {}) as IDataObject) : {}
 		) as IDataObject;
+		const v1 = nodeVersion(this) < 2;
 		for (const field of op.options ?? []) {
-			if (optionValues[field.name] !== undefined) place(field, optionValues[field.name]);
+			if (field.moved && v1) place(field, this.getNodeParameter(field.name, defaultOf(field)));
+			else if (optionValues[field.name] !== undefined) place(field, optionValues[field.name]);
 		}
 		const finalBody = op.bodyWrap ? { [op.bodyWrap]: body } : body;
 		const result: IHttpRequestOptions = { ...requestOptions, qs };
@@ -202,7 +217,7 @@ function toProperty(field: FieldSpec, show: Show): INodeProperties {
 		type: typeMap[field.type],
 		default: defaultOf(field),
 		description: field.description,
-		displayOptions: { show },
+		displayOptions: { show: { ...show, ...(field.showWhen ?? {}) } },
 	};
 	if (field.required) property.required = true;
 	if (field.options) property.options = field.options;
@@ -251,6 +266,7 @@ export function buildResource(
 				rootProperty: op.rootProperty,
 				deleted: op.deleted,
 				simplifyFields: op.simplifyFields,
+				pager: op.pager,
 				preSend: [mapFields(op), ...(op.preSend ?? [])],
 				postReceive,
 			}),
@@ -271,24 +287,36 @@ export function buildResource(
 		}
 		const show: Show = { resource: [resource], operation: [op.value] };
 		if (op.list === 'paged') extra.push(...getManyFields(show));
-		if (op.list === 'local') extra.push(...localLimitFields(show));
+		if (op.list === 'local' || op.pager) extra.push(...localLimitFields(show));
 		if (op.options?.length) {
-			extra.push({
-				displayName: 'Options',
-				name: `${op.value}Options`,
-				type: 'collection',
-				placeholder: 'Add Option',
-				default: {},
-				displayOptions: { show },
-				options: op.options
-					.map((field) => {
-						const property = toProperty(field, {});
-						delete property.displayOptions;
-						delete property.required;
-						return property;
-					})
-					.sort((a, b) => a.displayName.localeCompare(b.displayName)),
-			});
+			const entries = (list: FieldSpec[]) => list.map((field) => toProperty(field, {}));
+			const moved = op.options.filter((field) => field.moved);
+			if (moved.length) {
+				extra.push(
+					...movedIntoCollection({
+						collection: `${op.value}Options`,
+						show,
+						moved: moved.map((field) => toProperty(field, show)),
+						existing: entries(op.options.filter((field) => !field.moved)),
+					}),
+				);
+			} else {
+				extra.push({
+					displayName: 'Options',
+					name: `${op.value}Options`,
+					type: 'collection',
+					placeholder: 'Add Option',
+					default: {},
+					displayOptions: { show },
+					options: entries(op.options)
+						.map((property) => {
+							delete property.displayOptions;
+							delete property.required;
+							return property;
+						})
+						.sort((a, b) => a.displayName.localeCompare(b.displayName)),
+				});
+			}
 		}
 	}
 	const fields = merged.map(({ field, ops: names }) =>

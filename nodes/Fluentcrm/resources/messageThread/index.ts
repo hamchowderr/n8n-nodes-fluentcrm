@@ -165,8 +165,10 @@ const ops: BuiltOperation[] = [
 				type: 'string',
 				key: 'content',
 				rows: 4,
+				required: true,
+				showWhen: { threadMessageType: ['text'] },
 				default: '',
-				description: 'For text: what to send. Smart codes are not filled in here.',
+				description: 'What to send. Smart codes are not filled in here.',
 			},
 		],
 		options: [

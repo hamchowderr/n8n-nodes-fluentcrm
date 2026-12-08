@@ -7,6 +7,7 @@ import type {
 	INodePropertyOptions,
 } from 'n8n-workflow';
 import { operationRouting } from '../../shared/routing';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Email patterns in the WordPress `wp_block` shape the block editor reads.
@@ -33,12 +34,12 @@ export async function blockBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const raw = this.getNodeParameter('blockCategoryIds', '') as string;
+	const raw = optionalParameter(this, 'blockCategoryIds', 'createBlockFormatOptions', '');
 	const categories = String(raw)
 		.split(',')
 		.map((id) => Number(id.trim()))
 		.filter((id) => id > 0);
-	const synced = this.getNodeParameter('synced', true) as boolean;
+	const synced = optionalParameter(this, 'synced', 'createBlockFormatOptions', true);
 	return {
 		...requestOptions,
 		body: {
@@ -76,21 +77,29 @@ export const moreEmailPatternOperations: INodePropertyOptions[] = [
 ];
 
 export const moreEmailPatternFields: INodeProperties[] = [
-	{
-		displayName: 'Synced',
-		name: 'synced',
-		type: 'boolean',
-		default: true,
-		description: 'Whether edits to the pattern update every email that uses it',
-		displayOptions: { show: show(['createBlockFormat']) },
-	},
-	{
-		displayName: 'Category IDs',
-		name: 'blockCategoryIds',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. 22',
-		description: "IDs of categories from 'Create Category', separated by commas",
-		displayOptions: { show: show(['createBlockFormat']) },
-	},
+	...movedIntoCollection({
+		collection: 'createBlockFormatOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['createBlockFormat']),
+		moved: [
+			{
+				displayName: 'Synced',
+				name: 'synced',
+				type: 'boolean',
+				default: true,
+				description: 'Whether edits to the pattern update every email that uses it',
+				displayOptions: { show: show(['createBlockFormat']) },
+			},
+			{
+				displayName: 'Category IDs',
+				name: 'blockCategoryIds',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 22',
+				description: "IDs of categories from 'Create Category', separated by commas",
+				displayOptions: { show: show(['createBlockFormat']) },
+			},
+		],
+	}),
 ];

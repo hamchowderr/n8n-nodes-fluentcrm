@@ -19,6 +19,7 @@ import {
 	resolveIdParameter,
 	outputFields,
 } from '../../shared/routing';
+import { movedIntoCollection } from '../../shared/versioning';
 
 const show = (operation: string[]) => ({ resource: ['company'], operation });
 const GET_PATH = '/companies/{companyId}';
@@ -553,17 +554,25 @@ export const companyFieldsDescription: INodeProperties[] = [
 		displayOptions: { show: show(['getProfileSection']) },
 		routing: { send: { type: 'query', property: 'section_provider' } },
 	},
-	{
-		displayName: 'Search',
-		name: 'contactSearch',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. nathan',
-		description:
-			'Text to look for in contact names and emails. Leave empty for the newest contacts.',
-		displayOptions: { show: show(['searchUnattachedContacts']) },
-		routing: { send: { type: 'query', property: 'search' } },
-	},
+	...movedIntoCollection({
+		collection: 'searchUnattachedContactsFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['searchUnattachedContacts']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'contactSearch',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. nathan',
+				description:
+					'Text to look for in contact names and emails. Leave empty for the newest contacts.',
+				displayOptions: { show: show(['searchUnattachedContacts']) },
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
 	{
 		displayName: 'Limit',
 		name: 'limit',

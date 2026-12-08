@@ -62,6 +62,8 @@ export interface OperationSpec {
 	preSend?: PreSendAction[];
 	/** Extra postReceive steps, run after unwrapping and simplifying. */
 	postReceive?: PostReceiveAction[];
+	/** Pages the route itself for 'Return All' and 'Limit' (see `pagedBy`). */
+	pager?: PagerSpec;
 }
 
 function itemIndexOf(context: IExecuteSingleFunctions): number {
@@ -410,6 +412,61 @@ export function findByLocator(name: string, label: string): PreSendAction {
 	};
 }
 
+/** How a route pages, for routes that don't take `page` + `per_page` like most. */
+export interface PagerSpec {
+	/** The query key for the page size, e.g. `per_page` or `limit`. */
+	sizeKey: string;
+	/** The largest page size the route allows. */
+	pageSize: number;
+	/** `offset`: skip a count. `page`: a page number from 1. `cursor`: a value taken from the last page. */
+	mode: 'offset' | 'page' | 'cursor';
+	/** The query key for the offset, page number or cursor. */
+	stepKey: string;
+	/** For `cursor`: the next cursor, read from a page's items. Undefined stops. */
+	cursorOf?: (items: INodeExecutionData[]) => unknown;
+}
+
+/**
+ * Pagination that follows 'Return All' and 'Limit' itself: it asks for pages
+ * of the route's size until it has enough items or a page comes back short.
+ */
+export function pagedBy(spec: PagerSpec) {
+	return async function (
+		this: IExecutePaginationFunctions,
+		requestData: DeclarativeRestApiSettings.ResultOptions,
+	): Promise<INodeExecutionData[]> {
+		const returnAll = this.getNodeParameter('returnAll', false) as boolean;
+		const limit = returnAll
+			? Number.POSITIVE_INFINITY
+			: Math.max(1, Number(this.getNodeParameter('limit', 50)));
+		const results: INodeExecutionData[] = [];
+		let offset = 0;
+		let page = 1;
+		let cursor: unknown;
+		for (let round = 0; round < 10_000 && results.length < limit; round++) {
+			const size =
+				spec.mode === 'page' ? spec.pageSize : Math.min(spec.pageSize, limit - results.length);
+			const qs: IDataObject = { ...(requestData.options.qs ?? {}), [spec.sizeKey]: size };
+			if (spec.mode === 'offset') qs[spec.stepKey] = offset;
+			if (spec.mode === 'page') qs[spec.stepKey] = page;
+			if (spec.mode === 'cursor' && cursor !== undefined) qs[spec.stepKey] = cursor as string;
+			const items = await this.makeRoutingRequest({
+				...requestData,
+				options: { ...requestData.options, qs },
+			});
+			results.push(...items);
+			if (items.length < size) break;
+			offset += items.length;
+			page++;
+			if (spec.mode === 'cursor') {
+				cursor = spec.cursorOf?.(items);
+				if (cursor === undefined || cursor === null || cursor === '') break;
+			}
+		}
+		return Number.isFinite(limit) ? results.slice(0, limit) : results;
+	};
+}
+
 /** Builds the `routing` for one operation option. */
 export function operationRouting(spec: OperationSpec): INodePropertyOptions['routing'] {
 	const postReceive: PostReceiveAction[] = [checkResponse(spec)];
@@ -423,7 +480,9 @@ export function operationRouting(spec: OperationSpec): INodePropertyOptions['rou
 
 	return {
 		request: { method: spec.method, url: spec.path },
+		...(spec.pager ? { operations: { pagination: pagedBy(spec.pager) } } : {}),
 		send: {
+			...(spec.pager ? { paginate: true } : {}),
 			preSend: [
 				...(spec.findBy ? [findByLocator(spec.findBy.parameter, spec.findBy.label)] : []),
 				resolvePathParameters,

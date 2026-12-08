@@ -5,6 +5,7 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 import { getManyFields, operationRouting } from '../../shared/routing';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /**
  * Forms: FluentCRM's opt-in forms, built on Fluent Forms (which must be active).
@@ -161,24 +162,41 @@ export const formFields: INodeProperties[] = [
 		displayOptions: { show: show(['create']) },
 		routing: { send: { type: 'body', property: 'selected_tags' } },
 	},
-	{
-		displayName: 'Double Opt-In',
-		name: 'double_optin',
-		type: 'boolean',
-		default: true,
-		description: 'Whether new contacts must confirm by email before they are subscribed',
-		displayOptions: { show: show(['create']) },
-		routing: { send: { type: 'body', property: 'double_optin' } },
-	},
-	{
-		displayName: 'Search',
-		name: 'search',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. newsletter',
-		description: 'Only return forms or entries containing this text',
-		displayOptions: { show: show(['getAll', 'getEntries']) },
-		routing: { send: { type: 'query', property: 'search' } },
-	},
+	...movedIntoCollection({
+		collection: 'createOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['create']),
+		moved: [
+			{
+				displayName: 'Double Opt-In',
+				name: 'double_optin',
+				type: 'boolean',
+				default: true,
+				description:
+					'Whether new contacts must confirm by email before they are subscribed. Not added means no.',
+				displayOptions: { show: show(['create']) },
+				routing: { send: { type: 'body', property: 'double_optin' } },
+			},
+		],
+	}),
+	...movedIntoCollection({
+		collection: 'formFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getAll', 'getEntries']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. newsletter',
+				description: 'Only return forms or entries containing this text',
+				displayOptions: { show: show(['getAll', 'getEntries']) },
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
 	...getManyFields(show(['getAll', 'getEntries'])),
 ];

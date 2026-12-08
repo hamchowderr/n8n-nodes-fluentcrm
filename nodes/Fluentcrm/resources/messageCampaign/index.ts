@@ -8,6 +8,7 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 import { buildResource, type BuiltOperation, type FieldSpec } from '../../shared/builder';
 import { fluentApiRequest } from '../../shared/transport';
+import { optionalParameter } from '../../shared/versioning';
 
 /**
  * FluentCRM Pro SMS and WhatsApp campaigns (the Messaging feature). Routes:
@@ -148,7 +149,9 @@ export async function scheduleBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const when = String(this.getNodeParameter('messageScheduledAt', '') ?? '').trim();
+	const when = String(
+		optionalParameter(this, 'messageScheduledAt', 'scheduleOptions', '') ?? '',
+	).trim();
 	if (!when) return { ...requestOptions, body: {} };
 	return {
 		...requestOptions,
@@ -169,7 +172,8 @@ export async function processAudienceLoop(
 	const options = this.getNodeParameter('processAudienceOptions', {}) as IDataObject;
 	const body: IDataObject = { token: this.getNodeParameter('audienceSession', '') };
 	if (options.default_country) body.default_country = options.default_country;
-	if (options.mapping) body.mapping = jsonValue(this, options.mapping, 'Column Mapping') as IDataObject;
+	if (options.mapping)
+		body.mapping = jsonValue(this, options.mapping, 'Column Mapping') as IDataObject;
 	let calls = 1;
 	while (session.completed !== true && session.has_more !== false && calls < 1000) {
 		const response = (await fluentApiRequest.call(
@@ -543,7 +547,11 @@ const ops: BuiltOperation[] = [
 		],
 		preSend: [
 			async function (this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions) {
-				const value = jsonValue(this, this.getNodeParameter('messageRecipients', '{}'), 'Recipients');
+				const value = jsonValue(
+					this,
+					this.getNodeParameter('messageRecipients', '{}'),
+					'Recipients',
+				);
 				if (!value || typeof value !== 'object' || Array.isArray(value)) {
 					throw new NodeOperationError(this.getNode(), "'Recipients' isn't a JSON object", {
 						description: "Give a JSON object in 'Recipients'.",
@@ -577,8 +585,8 @@ const ops: BuiltOperation[] = [
 		pro: true,
 		hint: SEND_HINT,
 		preSend: [scheduleBody],
-		fields: [
-			CAMPAIGN_ID,
+		fields: [CAMPAIGN_ID],
+		options: [
 			{
 				displayName: 'Send At',
 				name: 'messageScheduledAt',
@@ -586,6 +594,7 @@ const ops: BuiltOperation[] = [
 				in: 'none',
 				default: '',
 				description: "When to send, in the site's time zone. Empty sends now.",
+				moved: true,
 			},
 		],
 	},
@@ -861,8 +870,7 @@ const ops: BuiltOperation[] = [
 		value: 'clearAudience',
 		name: 'Clear Audience',
 		action: 'Clear SMS or WhatsApp campaign audience',
-		description:
-			"Remove a draft campaign's one-time audience, so it sends to contacts again",
+		description: "Remove a draft campaign's one-time audience, so it sends to contacts again",
 		method: 'DELETE',
 		path: '/messaging/campaigns/{messageCampaignId}/one-time-audience',
 		pro: true,
@@ -906,7 +914,7 @@ export const messageCampaignFields: INodeProperties[] = [
 				name: 'recipients',
 				type: 'json',
 				default: RECIPIENTS_DEFAULT,
-				description: 'The recipient settings to change. ,.',
+				description: `The recipient settings to change. ${RECIPIENTS_HINT}`,
 			},
 			{
 				displayName: 'Title',

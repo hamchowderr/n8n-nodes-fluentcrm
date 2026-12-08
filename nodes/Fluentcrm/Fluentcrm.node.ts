@@ -10,7 +10,10 @@ import { contactNoteFields, contactNoteOperations } from './resources/contactNot
 import { customFieldFields, customFieldOperations } from './resources/customField';
 import { dynamicSegmentFields, dynamicSegmentOperations } from './resources/dynamicSegment';
 import { emailEditorFields, emailEditorOperations } from './resources/emailEditor';
-import { recurringCampaignFields, recurringCampaignOperations } from './resources/recurringCampaign';
+import {
+	recurringCampaignFields,
+	recurringCampaignOperations,
+} from './resources/recurringCampaign';
 import { smartLinkFields, smartLinkOperations } from './resources/smartLink';
 import { messageFields, messageOperations } from './resources/message';
 import { messageCampaignFields, messageCampaignOperations } from './resources/messageCampaign';
@@ -30,6 +33,7 @@ import { settingFields, settingOperations } from './resources/setting';
 import { sequenceEmailFields, sequenceEmailOperations } from './resources/sequenceEmail';
 import { templateFields, templateOperations } from './resources/template';
 import { webhookFields, webhookOperations } from './resources/webhook';
+import { DEFAULT_VERSION, NODE_VERSIONS } from './shared/versioning';
 import { wpUserFields, wpUserOperations } from './resources/wpUser';
 
 export class Fluentcrm implements INodeType {
@@ -38,7 +42,8 @@ export class Fluentcrm implements INodeType {
 		name: 'fluentcrm',
 		icon: { light: 'file:../../icons/fluentcrm.svg', dark: 'file:../../icons/fluentcrm.dark.svg' },
 		group: ['transform'],
-		version: 1,
+		version: NODE_VERSIONS,
+		defaultVersion: DEFAULT_VERSION,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description: 'Manage contacts, companies, campaigns, automations and more in FluentCRM',
 		defaults: {
