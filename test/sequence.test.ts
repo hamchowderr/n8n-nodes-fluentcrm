@@ -58,8 +58,12 @@ describe('addContactsBody', () => {
 		const out = await addContactsBody.call(ctx, { url: '/sequences/{sequenceId}/subscribers' });
 		expect(out.body).toEqual({
 			sending_filter: 'list_tag',
-			subscribers: { lists: [1, 2], tags: [3] },
-			excludedSubscribers: { lists: [], tags: [5] },
+			subscribers: [
+				{ list: '1', tag: 'all' },
+				{ list: '2', tag: 'all' },
+				{ list: 'all', tag: '3' },
+			],
+			excludedSubscribers: [{ list: 'all', tag: '5' }],
 			page: 1,
 		});
 	});
@@ -79,7 +83,7 @@ describe('finishAddContacts', () => {
 		expect(request.mock.calls[0][1]).toMatchObject({
 			method: 'POST',
 			url: '/sequences/7/subscribers',
-			body: { page: 2, subscribers: { lists: [1], tags: [] } },
+			body: { page: 2, subscribers: [{ list: '1', tag: 'all' }] },
 		});
 		expect(out).toEqual([{ json: { added: 300, matched: 320 } }]);
 	});
