@@ -12,6 +12,10 @@ import { dynamicSegmentFields, dynamicSegmentOperations } from './resources/dyna
 import { emailEditorFields, emailEditorOperations } from './resources/emailEditor';
 import { recurringCampaignFields, recurringCampaignOperations } from './resources/recurringCampaign';
 import { smartLinkFields, smartLinkOperations } from './resources/smartLink';
+import { messageFields, messageOperations } from './resources/message';
+import { messageCampaignFields, messageCampaignOperations } from './resources/messageCampaign';
+import { messageTemplateFields, messageTemplateOperations } from './resources/messageTemplate';
+import { messageThreadFields, messageThreadOperations } from './resources/messageThread';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
 import { aiFields, aiOperations } from './resources/ai';
@@ -84,6 +88,10 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Sequence Email', value: 'sequenceEmail' },
 					{ name: 'Setting', value: 'setting' },
 					{ name: 'Smart Link', value: 'smartLink' },
+					{ name: 'SMS/WhatsApp Campaign', value: 'messageCampaign' },
+					{ name: 'SMS/WhatsApp Conversation', value: 'messageThread' },
+					{ name: 'SMS/WhatsApp Message', value: 'message' },
+					{ name: 'SMS/WhatsApp Template', value: 'messageTemplate' },
 					{ name: 'Tag', value: 'tag' },
 					{ name: 'Template', value: 'template' },
 					{ name: 'Webhook', value: 'webhook' },
@@ -125,6 +133,14 @@ export class Fluentcrm implements INodeType {
 			...recurringCampaignFields,
 			smartLinkOperations,
 			...smartLinkFields,
+			messageCampaignOperations,
+			...messageCampaignFields,
+			messageOperations,
+			...messageFields,
+			messageThreadOperations,
+			...messageThreadFields,
+			messageTemplateOperations,
+			...messageTemplateFields,
 			emailEditorOperations,
 			...emailEditorFields,
 			emailPatternOperations,
