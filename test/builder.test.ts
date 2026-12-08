@@ -8,6 +8,7 @@ import {
 } from '../nodes/Fluentcrm/shared/builder';
 import { managerItems, messagingSettingsBody } from '../nodes/Fluentcrm/resources/setting/pro';
 import { segmentBody } from '../nodes/Fluentcrm/resources/dynamicSegment';
+import { saveEmailBody } from '../nodes/Fluentcrm/resources/sequenceEmail/pro';
 import { selectionLoop, selectionPreSend } from '../nodes/Fluentcrm/resources/campaign/pro';
 import {
 	emailDataBody,
@@ -34,10 +35,18 @@ function context(
 	const partial: Partial<IExecuteSingleFunctions> = {
 		getNode: () => node,
 		getItemIndex: () => 0,
-		getNodeParameter: ((name: string, fallback?: unknown) =>
-			name in parameters
-				? parameters[name]
-				: fallback) as IExecuteSingleFunctions['getNodeParameter'],
+		getNodeParameter: ((name: string, fallback?: unknown, options?: IDataObject) => {
+			const value = name in parameters ? parameters[name] : fallback;
+			if (
+				options?.extractValue &&
+				value &&
+				typeof value === 'object' &&
+				'__rl' in (value as IDataObject)
+			) {
+				return (value as IDataObject).value;
+			}
+			return value;
+		}) as IExecuteSingleFunctions['getNodeParameter'],
 		helpers: {
 			httpRequestWithAuthentication: request,
 		} as unknown as IExecuteSingleFunctions['helpers'],
@@ -415,6 +424,47 @@ describe('Pro campaign actions and recurring campaigns', () => {
 				email_subject: 'Week 49',
 				scheduled_at: '2026-12-09 08:30:00',
 				status: 'draft',
+			},
+		});
+	});
+});
+
+describe('sequence email save through the POST route', () => {
+	it('updates an existing email from its current record', async () => {
+		const { ctx, request } = context(
+			{
+				sequenceId: { __rl: true, mode: 'id', value: '5' },
+				saveEmailId: 8,
+				saveSubject: 'New',
+				saveBody: '',
+				saveOptions: { delay: 2, delayUnit: 'weeks' },
+			},
+			[
+				{
+					statusCode: 200,
+					body: {
+						email: {
+							id: 8,
+							email_subject: 'Old',
+							email_body: '<p>x</p>',
+							settings: { timings: { delay: '1', is_anytime: 'yes' } },
+						},
+					},
+				},
+			],
+		);
+		const out = await saveEmailBody.call(ctx, {});
+		expect(request.mock.calls[0][1]).toMatchObject({ method: 'GET', url: '/sequences/5/email/8' });
+		expect(out.body).toEqual({
+			route_method: 'update',
+			sequence_id: 5,
+			mail_id: 8,
+			email: {
+				email_subject: 'New',
+				title: 'New',
+				email_body: '<p>x</p>',
+				settings: { timings: { delay: '2', delay_unit: 'weeks', is_anytime: 'yes' } },
+				design_template: 'simple',
 			},
 		});
 	});

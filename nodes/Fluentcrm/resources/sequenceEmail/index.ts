@@ -16,6 +16,12 @@ import {
 } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
 import { CAMPAIGN_FIELDS } from '../campaign';
+import {
+	proSequenceEmailEmailOperations,
+	proSequenceEmailFields,
+	proSequenceEmailOperations,
+	proSequenceEmailSequenceOperations,
+} from './pro';
 
 const show = (operation: string[]) => ({ resource: ['sequenceEmail'], operation });
 const BASE = '/sequences/{sequenceId}/email';
@@ -203,7 +209,8 @@ export const sequenceEmailOperations: INodeProperties = {
 			name: 'Get Many',
 			value: 'getAll',
 			action: 'Get many sequence emails',
-			description: 'Requires FluentCRM Pro. List the emails of an email sequence, in sending order.',
+			description:
+				'Requires FluentCRM Pro. List the emails of an email sequence, in sending order.',
 			routing: operationRouting({
 				method: 'GET',
 				path: '/sequences/{sequenceId}',
@@ -227,7 +234,8 @@ export const sequenceEmailOperations: INodeProperties = {
 				preSend: [updateEmailBody],
 			}),
 		},
-	],
+		...proSequenceEmailOperations,
+	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'get',
 };
 
@@ -251,7 +259,8 @@ const emailFieldOptions = (forUpdate: boolean): INodeProperties[] => [
 		type: 'number',
 		typeOptions: { minValue: 0 },
 		default: 0,
-		description: "How long after the contact starts the sequence this email is sent, in 'Delay Unit'",
+		description:
+			"How long after the contact starts the sequence this email is sent, in 'Delay Unit'",
 	},
 	{
 		displayName: 'Delay Unit',
@@ -287,11 +296,23 @@ const emailFieldOptions = (forUpdate: boolean): INodeProperties[] => [
 export const sequenceEmailFields: INodeProperties[] = [
 	{
 		...sequenceLocator,
-		displayOptions: { show: show(['create', 'delete', 'duplicate', 'get', 'getAll', 'update']) },
+		displayOptions: {
+			show: show([
+				...proSequenceEmailSequenceOperations,
+				'create',
+				'delete',
+				'duplicate',
+				'get',
+				'getAll',
+				'update',
+			]),
+		},
 	},
 	{
 		...sequenceEmailLocator,
-		displayOptions: { show: show(['delete', 'duplicate', 'get', 'update']) },
+		displayOptions: {
+			show: show([...proSequenceEmailEmailOperations, 'delete', 'duplicate', 'get', 'update']),
+		},
 	},
 	{
 		displayName: 'Subject',
@@ -350,4 +371,5 @@ export const sequenceEmailFields: INodeProperties[] = [
 		description: 'Max number of results to return',
 	},
 	...outputFields(show(['get', 'getAll']), CAMPAIGN_FIELDS),
+	...proSequenceEmailFields,
 ];
