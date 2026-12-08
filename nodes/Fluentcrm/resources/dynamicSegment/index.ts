@@ -83,6 +83,8 @@ const SEGMENT_FIELDS = [
 	},
 ];
 
+const ESTIMATE_HINT = FILTERS_HINT + ' Empty counts every contact.';
+
 const ops: BuiltOperation[] = [
 	{
 		value: 'getAll',
@@ -205,7 +207,7 @@ const ops: BuiltOperation[] = [
 				key: 'filters',
 				jsonArray: true,
 				default: FILTERS_DEFAULT,
-				description: `${FILTERS_HINT} Empty counts every contact.`,
+				description: ESTIMATE_HINT,
 			},
 		],
 	},
