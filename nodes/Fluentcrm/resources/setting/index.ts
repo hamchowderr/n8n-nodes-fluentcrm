@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { markSuccess, operationRouting } from '../../shared/routing';
 import { moreSettingFields, moreSettingOperations } from './more';
+import { proSettingFields, proSettingOperations } from './pro';
 
 /**
  * Read-mostly site settings. Routes: GET /setting/double-optin,
@@ -80,6 +81,7 @@ export const settingOperations: INodeProperties = {
 			}),
 		},
 		...moreSettingOperations,
+		...proSettingOperations,
 	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'getCronStatus',
 };
@@ -109,4 +111,5 @@ export const settingFields: INodeProperties[] = [
 		routing: { send: { type: 'body', property: 'hook' } },
 	},
 	...moreSettingFields,
+	...proSettingFields,
 ];

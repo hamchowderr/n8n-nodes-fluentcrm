@@ -45,6 +45,8 @@ export function validationMessages(body: IDataObject): string[] {
 		} else if (Array.isArray(value)) {
 			for (const item of value) messages.push(`${field}: ${String(item)}`);
 		} else if (value && typeof value === 'object') {
+			// A saved record sent with the failure (e.g. Messaging's `sent_message`), not field rules.
+			if ('id' in (value as IDataObject)) continue;
 			for (const message of Object.values(value as IDataObject)) {
 				messages.push(`${field}: ${String(message)}`);
 			}
