@@ -8,6 +8,7 @@ import type {
 import { contactStatusOptions } from '../../shared/descriptions';
 import { applyLimit, localLimitFields, operationRouting } from '../../shared/routing';
 import { fluentApiRequest, getPath } from '../../shared/transport';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /**
  * Incoming webhooks: each one gives a URL that creates or updates a contact
@@ -207,11 +208,15 @@ export const webhookFields: INodeProperties[] = [
 		displayOptions: { show: show(['create']) },
 		routing: { send: { type: 'body', property: 'status' } },
 	},
-	...segmentFields.map((field) => ({
-		...field,
-		displayOptions: { show: show(['create']) },
-		routing: { send: { type: 'body' as const, property: field.name } },
-	})),
+	...movedIntoCollection({
+		collection: 'createOptions',
+		show: show(['create']),
+		moved: segmentFields.map((field) => ({
+			...field,
+			displayOptions: { show: show(['create']) },
+			routing: { send: { type: 'body' as const, property: field.name } },
+		})),
+	}),
 	{
 		displayName: 'Update Fields',
 		name: 'updateFields',

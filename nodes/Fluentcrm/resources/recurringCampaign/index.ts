@@ -7,6 +7,7 @@ import type {
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
 import { buildResource, type BuiltOperation, type FieldSpec } from '../../shared/builder';
+import { optionalParameter } from '../../shared/versioning';
 import { fluentApiRequest } from '../../shared/transport';
 
 /**
@@ -24,6 +25,9 @@ const SETTINGS_DEFAULT =
 
 const SETTINGS_HINT =
 	"As JSON: 'scheduling_settings' (type daily, weekly or monthly; time 'HH:MM'; day such as 'mon' or a day of the month; send_automatically yes or no), 'subscribers_settings' (subscribers and excludedSubscribers as list/tag rows, sending_filter) and 'sending_conditions'.";
+
+const SETTINGS_CHANGE_HINT =
+	'The settings to change. Keys you leave out keep their values. ' + SETTINGS_HINT;
 
 const CAMPAIGN_ID: FieldSpec = {
 	displayName: 'Recurring Campaign ID',
@@ -103,7 +107,9 @@ export async function settingsBody(
 		this.getNodeParameter('recurringSettingsChanges', '{}'),
 		'Settings',
 	);
-	const title = String(this.getNodeParameter('recurringNewTitle', '') ?? '').trim();
+	const title = String(
+		optionalParameter(this, 'recurringNewTitle', 'updateSettingsOptions', '') ?? '',
+	).trim();
 	const campaign: IDataObject = {
 		title: title || current.title,
 		settings: deepMerge((current.settings as IDataObject | undefined) ?? {}, changes),
@@ -136,7 +142,7 @@ export async function emailDataBody(
 		settings: current.settings,
 	};
 	for (const [parameter, key] of EMAIL_DATA_KEYS) {
-		const value = String(this.getNodeParameter(parameter, '') ?? '');
+		const value = String(optionalParameter(this, parameter, 'updateEmailContentOptions', '') ?? '');
 		if (value !== '') campaign[key] = value;
 	}
 	if (options.preHeader !== undefined) campaign.email_pre_header = options.preHeader;
@@ -171,11 +177,17 @@ export async function generatedEmailBody(
 		design_template: current.design_template,
 	};
 	if (step === 'edit') {
-		const body = String(this.getNodeParameter('recurringEmailBody', '') ?? '');
+		const body = String(
+			optionalParameter(this, 'recurringEmailBody', 'updateEmailOptions', '') ?? '',
+		);
 		email.email_body = body || current.email_body;
 	} else {
-		const subject = String(this.getNodeParameter('recurringEmailSubject', '') ?? '');
-		const when = String(this.getNodeParameter('recurringEmailScheduledAt', '') ?? '');
+		const subject = String(
+			optionalParameter(this, 'recurringEmailSubject', 'updateEmailOptions', '') ?? '',
+		);
+		const when = String(
+			optionalParameter(this, 'recurringEmailScheduledAt', 'updateEmailOptions', '') ?? '',
+		);
 		email.email_subject = subject || current.email_subject;
 		email.scheduled_at = when ? when.replace('T', ' ').slice(0, 19) : current.scheduled_at;
 		email.status = this.getNodeParameter('recurringEmailStatus', 'pending-scheduled');
@@ -320,20 +332,23 @@ const ops: BuiltOperation[] = [
 		fields: [
 			CAMPAIGN_ID,
 			{
+				displayName: 'Settings',
+				name: 'recurringSettingsChanges',
+				type: 'json',
+				in: 'none',
+				default: '{}',
+				description: SETTINGS_CHANGE_HINT,
+			},
+		],
+		options: [
+			{
 				displayName: 'New Title',
 				name: 'recurringNewTitle',
 				type: 'string',
 				in: 'none',
 				default: '',
 				description: 'The new name. Empty keeps the current one.',
-			},
-			{
-				displayName: 'Settings',
-				name: 'recurringSettingsChanges',
-				type: 'json',
-				in: 'none',
-				default: '{}',
-				description: 'The settings to change. ,.',
+				moved: true,
 			},
 		],
 	},
@@ -347,8 +362,8 @@ const ops: BuiltOperation[] = [
 		path: '/recurring-campaigns/update-campaign-data',
 		pro: true,
 		preSend: [emailDataBody],
-		fields: [
-			{ ...CAMPAIGN_ID, in: 'none' },
+		fields: [{ ...CAMPAIGN_ID, in: 'none' }],
+		options: [
 			{
 				displayName: 'Subject',
 				name: 'recurringSubject',
@@ -356,6 +371,7 @@ const ops: BuiltOperation[] = [
 				in: 'none',
 				default: '',
 				description: 'The email subject. Smart codes work.',
+				moved: true,
 			},
 			{
 				displayName: 'Body',
@@ -365,9 +381,8 @@ const ops: BuiltOperation[] = [
 				rows: 6,
 				default: '',
 				description: 'The email body as HTML',
+				moved: true,
 			},
-		],
-		options: [
 			{
 				displayName: 'Preheader',
 				name: 'preHeader',
@@ -606,32 +621,6 @@ const ops: BuiltOperation[] = [
 				description: 'What to change',
 			},
 			{
-				displayName: 'Body',
-				name: 'recurringEmailBody',
-				type: 'string',
-				in: 'none',
-				rows: 6,
-				default: '',
-				description: "The new body as HTML, for 'Body'. Empty keeps the current one.",
-			},
-			{
-				displayName: 'Subject',
-				name: 'recurringEmailSubject',
-				type: 'string',
-				in: 'none',
-				default: '',
-				description: "The new subject, for 'Subject and Send Time'. Empty keeps the current one.",
-			},
-			{
-				displayName: 'Send At',
-				name: 'recurringEmailScheduledAt',
-				type: 'dateTime',
-				in: 'none',
-				default: '',
-				description:
-					"When to send, in site time, for 'Subject and Send Time'. A past time means now.",
-			},
-			{
 				displayName: 'Status',
 				name: 'recurringEmailStatus',
 				type: 'options',
@@ -643,6 +632,37 @@ const ops: BuiltOperation[] = [
 				],
 				description:
 					"For 'Subject and Send Time': Scheduled sends it (the campaign must be active)",
+			},
+		],
+		options: [
+			{
+				displayName: 'Body',
+				name: 'recurringEmailBody',
+				type: 'string',
+				in: 'none',
+				rows: 6,
+				default: '',
+				description: "The new body as HTML, for 'Body'. Empty keeps the current one.",
+				moved: true,
+			},
+			{
+				displayName: 'Subject',
+				name: 'recurringEmailSubject',
+				type: 'string',
+				in: 'none',
+				default: '',
+				description: "The new subject, for 'Subject and Send Time'. Empty keeps the current one.",
+				moved: true,
+			},
+			{
+				displayName: 'Send At',
+				name: 'recurringEmailScheduledAt',
+				type: 'dateTime',
+				in: 'none',
+				default: '',
+				description:
+					"When to send, in site time, for 'Subject and Send Time'. A past time means now.",
+				moved: true,
 			},
 		],
 	},

@@ -1,5 +1,6 @@
 import type {
 	IDataObject,
+	IDisplayOptions,
 	IExecuteSingleFunctions,
 	IHttpRequestMethods,
 	IHttpRequestOptions,
@@ -9,7 +10,15 @@ import type {
 	PreSendAction,
 } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { applyLimit, getManyFields, localLimitFields, operationRouting } from './routing';
+import {
+	applyLimit,
+	applyLimitFromV2,
+	getManyFields,
+	localLimitFields,
+	operationRouting,
+	type PagerSpec,
+} from './routing';
+import { FROM_V2, V1_ONLY, nodeVersion } from './versioning';
 
 /**
  * A small table builder for operations whose request is a flat mapping of
@@ -44,6 +53,12 @@ export interface FieldSpec {
 	rows?: number;
 	/** Send the value even when empty (an empty string, 0 or false). */
 	sendEmpty?: boolean;
+	/** Show the field only when these other parameters have these values. */
+	showWhen?: Record<string, Array<string | number | boolean>>;
+	/** In `options`: a top-level field on node version 1, moved into the collection on version 2. */
+	moved?: boolean;
+	/** In `options`: kept only on node version 1 (version 2 replaced it, e.g. by 'Limit'). */
+	v1Only?: boolean;
 }
 
 export interface BuiltOperation {
@@ -67,6 +82,12 @@ export interface BuiltOperation {
 	deleted?: boolean;
 	/** 'paged': Return All/Limit with page/per_page. 'local': one answer, cut locally. */
 	list?: 'paged' | 'local';
+	/** Return All/Limit for a route that pages its own way (offset, cursor, small pages). */
+	pager?: PagerSpec;
+	/** Return All and Limit only from node version 2 (version 1 kept its own paging options). */
+	listFromV2?: boolean;
+	/** A 'Limit' (no Return All) for a route that can't page: its size key and largest size. */
+	cap?: { sizeKey: string; max: number };
 	hint?: string;
 	module?: string;
 	simplifyFields?: string[];
@@ -174,8 +195,11 @@ export function mapFields(op: BuiltOperation): PreSendAction {
 		const optionValues = (
 			op.options?.length ? (this.getNodeParameter(`${op.value}Options`, {}) as IDataObject) : {}
 		) as IDataObject;
+		const v1 = nodeVersion(this) < 2;
 		for (const field of op.options ?? []) {
-			if (optionValues[field.name] !== undefined) place(field, optionValues[field.name]);
+			if (field.v1Only && !v1) continue;
+			if (field.moved && v1) place(field, this.getNodeParameter(field.name, defaultOf(field)));
+			else if (optionValues[field.name] !== undefined) place(field, optionValues[field.name]);
 		}
 		const finalBody = op.bodyWrap ? { [op.bodyWrap]: body } : body;
 		const result: IHttpRequestOptions = { ...requestOptions, qs };
@@ -185,7 +209,7 @@ export function mapFields(op: BuiltOperation): PreSendAction {
 	};
 }
 
-type Show = Record<string, string[]>;
+type Show = NonNullable<IDisplayOptions['show']>;
 
 function toProperty(field: FieldSpec, show: Show): INodeProperties {
 	const typeMap: Record<FieldType, INodeProperties['type']> = {
@@ -202,7 +226,7 @@ function toProperty(field: FieldSpec, show: Show): INodeProperties {
 		type: typeMap[field.type],
 		default: defaultOf(field),
 		description: field.description,
-		displayOptions: { show },
+		displayOptions: { show: { ...show, ...(field.showWhen ?? {}) } },
 	};
 	if (field.required) property.required = true;
 	if (field.options) property.options = field.options;
@@ -226,6 +250,24 @@ export const splitArrays: PostReceiveAction = async function (
 	);
 };
 
+function optionsCollection(name: string, options: INodeProperties[], show: Show): INodeProperties {
+	return {
+		displayName: 'Options',
+		name,
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show },
+		options: options
+			.map((property) => {
+				delete property.displayOptions;
+				delete property.required;
+				return property;
+			})
+			.sort((a, b) => a.displayName.localeCompare(b.displayName)),
+	};
+}
+
 /** Builds a resource's operation options and fields from the table. */
 export function buildResource(
 	resource: string,
@@ -236,7 +278,8 @@ export function buildResource(
 	const extra: INodeProperties[] = [];
 	for (const op of ops) {
 		const postReceive = [...(op.postReceive ?? [])];
-		if (op.list === 'local') postReceive.push(splitArrays, applyLimit);
+		if (op.list === 'local')
+			postReceive.push(splitArrays, op.listFromV2 ? applyLimitFromV2 : applyLimit);
 		operations.push({
 			name: op.name,
 			value: op.value,
@@ -251,6 +294,7 @@ export function buildResource(
 				rootProperty: op.rootProperty,
 				deleted: op.deleted,
 				simplifyFields: op.simplifyFields,
+				pager: op.pager && op.listFromV2 ? { ...op.pager, fromV2: true } : op.pager,
 				preSend: [mapFields(op), ...(op.preSend ?? [])],
 				postReceive,
 			}),
@@ -270,25 +314,37 @@ export function buildResource(
 			}
 		}
 		const show: Show = { resource: [resource], operation: [op.value] };
-		if (op.list === 'paged') extra.push(...getManyFields(show));
-		if (op.list === 'local') extra.push(...localLimitFields(show));
-		if (op.options?.length) {
+		if (op.cap) {
 			extra.push({
-				displayName: 'Options',
-				name: `${op.value}Options`,
-				type: 'collection',
-				placeholder: 'Add Option',
-				default: {},
-				displayOptions: { show },
-				options: op.options
-					.map((field) => {
-						const property = toProperty(field, {});
-						delete property.displayOptions;
-						delete property.required;
-						return property;
-					})
-					.sort((a, b) => a.displayName.localeCompare(b.displayName)),
+				displayName: 'Limit',
+				name: 'limit',
+				type: 'number',
+				typeOptions: { minValue: 1, maxValue: op.cap.max },
+				default: 50,
+				description: 'Max number of results to return',
+				displayOptions: { show: { ...show, ...FROM_V2 } },
+				routing: { send: { type: 'query', property: op.cap.sizeKey } },
 			});
+		}
+		if (op.list === 'paged') extra.push(...getManyFields(show));
+		if (op.list === 'local' || op.pager) {
+			extra.push(...localLimitFields(op.listFromV2 ? { ...show, ...FROM_V2 } : show));
+		}
+		if (op.options?.length) {
+			const entries = (list: FieldSpec[]) => list.map((field) => toProperty(field, {}));
+			const moved = op.options.filter((field) => field.moved);
+			const v1Only = op.options.filter((field) => field.v1Only);
+			if (moved.length || v1Only.length) {
+				const v1Entries = entries(op.options.filter((field) => !field.moved));
+				const v2Entries = entries(op.options.filter((field) => !field.v1Only));
+				extra.push(...moved.map((field) => toProperty(field, { ...show, ...V1_ONLY })));
+				if (v1Entries.length)
+					extra.push(optionsCollection(`${op.value}Options`, v1Entries, { ...show, ...V1_ONLY }));
+				if (v2Entries.length)
+					extra.push(optionsCollection(`${op.value}Options`, v2Entries, { ...show, ...FROM_V2 }));
+			} else {
+				extra.push(optionsCollection(`${op.value}Options`, entries(op.options), show));
+			}
 		}
 	}
 	const fields = merged.map(({ field, ops: names }) =>

@@ -11,6 +11,7 @@ import type {
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { getManyFields, markSuccess, operationRouting } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Setting routes beyond the read-only basics: global, double opt-in, compliance,
@@ -87,13 +88,14 @@ export async function wizardBody(
 	this: IExecuteSingleFunctions,
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
-	const yes = (name: string) => ((this.getNodeParameter(name, false) as boolean) ? 'yes' : 'no');
+	const yes = (name: string) =>
+		optionalParameter(this, name, 'completeSetupOptions', false) ? 'yes' : 'no';
 	const body: IDataObject = {
 		install_fluentform: yes('installFluentForms'),
 		install_fluentcart: yes('installFluentCart'),
 		share_essentials: yes('shareEssentials'),
 	};
-	const email = this.getNodeParameter('optinEmail', '') as string;
+	const email = optionalParameter(this, 'optinEmail', 'completeSetupOptions', '');
 	if (email) body.optin_email = email;
 	return { ...requestOptions, body };
 }
@@ -104,10 +106,15 @@ export async function doubleOptinBody(
 	requestOptions: IHttpRequestOptions,
 ): Promise<IHttpRequestOptions> {
 	const body: IDataObject = { settings: parseJson(this, 'doubleOptinSettings', 'Settings') };
-	const listId = this.getNodeParameter('doubleOptinListId', '') as string | number;
+	const listId = optionalParameter<string | number>(
+		this,
+		'doubleOptinListId',
+		'updateDoubleOptinOptions',
+		'',
+	);
 	if (listId !== '' && listId !== 0) {
 		body.list_id = listId;
-		const mode = this.getNodeParameter('listDoubleOptin', '') as string;
+		const mode = optionalParameter(this, 'listDoubleOptin', 'updateDoubleOptinOptions', '');
 		if (mode) body.global_double_optin = mode;
 	}
 	return { ...requestOptions, body };
@@ -448,8 +455,10 @@ export const moreSettingOperations: INodePropertyOptions[] = [
 		description: 'Download the system log as a CSV file',
 		routing: csvRouting('GET', '/setting/system-logs/export', 'fluentcrm-system-logs.csv', [
 			async function (this: IExecuteSingleFunctions, requestOptions: IHttpRequestOptions) {
-				const qs: IDataObject = { range: this.getNodeParameter('exportRange', 'all') };
-				const search = this.getNodeParameter('logSearch', '') as string;
+				const qs: IDataObject = {
+					range: optionalParameter(this, 'exportRange', 'exportSystemLogsOptions', 'all'),
+				};
+				const search = optionalParameter(this, 'logSearch', 'exportSystemLogsOptions', '');
 				if (search) qs.search = search;
 				return withQuery(requestOptions, qs);
 			},
@@ -764,40 +773,48 @@ export const moreSettingFields: INodeProperties[] = [
 			"The groups to save, keyed 'email_settings' or 'business_settings'. Get the current values with 'Get Global Settings'. An email footer must keep the unsubscribe or manage-subscription link.",
 		displayOptions: { show: show(['updateGlobal']) },
 	},
-	{
-		displayName: 'Install Fluent Forms',
-		name: 'installFluentForms',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to install and activate Fluent Forms',
-		displayOptions: { show: show(['completeSetup']) },
-	},
-	{
-		displayName: 'Install FluentCart',
-		name: 'installFluentCart',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to install and activate FluentCart',
-		displayOptions: { show: show(['completeSetup']) },
-	},
-	{
-		displayName: 'Share Essentials',
-		name: 'shareEssentials',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to share non-sensitive usage data with the FluentCRM team',
-		displayOptions: { show: show(['completeSetup']) },
-	},
-	{
-		displayName: 'Opt-In Email',
-		name: 'optinEmail',
-		type: 'string',
-		placeholder: 'e.g. name@example.com',
-		default: '',
-		description:
-			'An email address to send to the FluentCRM team for product news. Leave empty to share none.',
-		displayOptions: { show: show(['completeSetup']) },
-	},
+	...movedIntoCollection({
+		collection: 'completeSetupOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['completeSetup']),
+		moved: [
+			{
+				displayName: 'Install Fluent Forms',
+				name: 'installFluentForms',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to install and activate Fluent Forms',
+				displayOptions: { show: show(['completeSetup']) },
+			},
+			{
+				displayName: 'Install FluentCart',
+				name: 'installFluentCart',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to install and activate FluentCart',
+				displayOptions: { show: show(['completeSetup']) },
+			},
+			{
+				displayName: 'Share Essentials',
+				name: 'shareEssentials',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to share non-sensitive usage data with the FluentCRM team',
+				displayOptions: { show: show(['completeSetup']) },
+			},
+			{
+				displayName: 'Opt-In Email',
+				name: 'optinEmail',
+				type: 'string',
+				placeholder: 'e.g. name@example.com',
+				default: '',
+				description:
+					'An email address to send to the FluentCRM team for product news. Leave empty to share none.',
+				displayOptions: { show: show(['completeSetup']) },
+			},
+		],
+	}),
 	{
 		displayName: 'Settings',
 		name: 'doubleOptinSettings',
@@ -809,28 +826,37 @@ export const moreSettingFields: INodeProperties[] = [
 			"The double opt-in settings as JSON: email_subject, email_body (must hold the activation button), after_confirm_message, and the rest from 'Get Double Opt-In Settings'",
 		displayOptions: { show: show(['updateDoubleOptin', 'previewDoubleOptin']) },
 	},
-	{
-		displayName: 'List ID',
-		name: 'doubleOptinListId',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. 7',
-		description: 'Save the settings for this list only. Leave empty for the site-wide settings.',
-		displayOptions: { show: show(['updateDoubleOptin']) },
-	},
-	{
-		displayName: 'List Uses',
-		name: 'listDoubleOptin',
-		type: 'options',
-		default: '',
-		description: 'For a list: whether it uses its own email or the site-wide one',
-		options: [
-			{ name: 'Leave Unchanged', value: '' },
-			{ name: 'Its Own Email', value: 'no' },
-			{ name: 'The Site-Wide Email', value: 'yes' },
+	...movedIntoCollection({
+		collection: 'updateDoubleOptinOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['updateDoubleOptin']),
+		moved: [
+			{
+				displayName: 'List ID',
+				name: 'doubleOptinListId',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. 7',
+				description:
+					'Save the settings for this list only. Leave empty for the site-wide settings.',
+				displayOptions: { show: show(['updateDoubleOptin']) },
+			},
+			{
+				displayName: 'List Uses',
+				name: 'listDoubleOptin',
+				type: 'options',
+				default: '',
+				description: 'For a list: whether it uses its own email or the site-wide one',
+				options: [
+					{ name: 'Leave Unchanged', value: '' },
+					{ name: 'Its Own Email', value: 'no' },
+					{ name: 'The Site-Wide Email', value: 'yes' },
+				],
+				displayOptions: { show: show(['updateDoubleOptin']) },
+			},
 		],
-		displayOptions: { show: show(['updateDoubleOptin']) },
-	},
+	}),
 	{
 		displayName: 'Contact ID',
 		name: 'previewContactId',
@@ -948,15 +974,24 @@ export const moreSettingFields: INodeProperties[] = [
 		displayOptions: { show: show(['deleteRestKey']) },
 		routing: { send: { type: 'body', property: 'uuid' } },
 	},
-	{
-		displayName: 'Fresh Check',
-		name: 'freshCheck',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to read the indexes from the database now instead of the cached result',
-		displayOptions: { show: show(['getDbIndexHealth']) },
-		routing: { send: { type: 'query', property: 'fresh', value: '={{ $value ? "1" : "0" }}' } },
-	},
+	...movedIntoCollection({
+		collection: 'getDbIndexHealthOptions',
+		displayName: 'Options',
+		placeholder: 'Add Option',
+		show: show(['getDbIndexHealth']),
+		moved: [
+			{
+				displayName: 'Fresh Check',
+				name: 'freshCheck',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to read the indexes from the database now instead of the cached result',
+				displayOptions: { show: show(['getDbIndexHealth']) },
+				routing: { send: { type: 'query', property: 'fresh', value: '={{ $value ? "1" : "0" }}' } },
+			},
+		],
+	}),
 	{
 		displayName: 'Provider',
 		name: 'integrationProvider',
@@ -1015,38 +1050,66 @@ export const moreSettingFields: INodeProperties[] = [
 		description: "The keys to change, from 'Get Abandoned Cart Settings'",
 		displayOptions: { show: show(['updateAbandonedCartSettings']) },
 	},
-	{
-		displayName: 'Search',
-		name: 'archiveCampaignSearch',
-		type: 'string',
-		default: '',
-		description: 'Only return campaigns whose title matches this text',
-		displayOptions: { show: show(['getArchiveCampaigns']) },
-		routing: { send: { type: 'query', property: 'searchBy' } },
-	},
-	{
-		displayName: 'Search',
-		name: 'logSearch',
-		type: 'string',
-		default: '',
-		description: 'Only return log entries whose title or description matches this text',
-		displayOptions: { show: show(['getSystemLogs', 'exportSystemLogs']) },
-		routing: { send: { type: 'query', property: 'search' } },
-	},
-	{
-		displayName: 'Range',
-		name: 'exportRange',
-		type: 'options',
-		default: 'all',
-		description: 'How far back to export',
-		options: [
-			{ name: 'All Time', value: 'all' },
-			{ name: 'Last 7 Days', value: '7' },
-			{ name: 'Last 15 Days', value: '15' },
-			{ name: 'Last 30 Days', value: '30' },
+	...movedIntoCollection({
+		collection: 'getArchiveCampaignsFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getArchiveCampaigns']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'archiveCampaignSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return campaigns whose title matches this text',
+				displayOptions: { show: show(['getArchiveCampaigns']) },
+				routing: { send: { type: 'query', property: 'searchBy' } },
+			},
 		],
-		displayOptions: { show: show(['exportSystemLogs']) },
-	},
+	}),
+	...movedIntoCollection({
+		collection: 'getSystemLogsFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getSystemLogs']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'logSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return log entries whose title or description matches this text',
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
+	...movedIntoCollection({
+		collection: 'exportSystemLogsOptions',
+		show: show(['exportSystemLogs']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'logSearch',
+				type: 'string',
+				default: '',
+				description: 'Only return log entries whose title or description matches this text',
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+			{
+				displayName: 'Range',
+				name: 'exportRange',
+				type: 'options',
+				default: 'all',
+				description: 'How far back to export',
+				options: [
+					{ name: 'All Time', value: 'all' },
+					{ name: 'Last 7 Days', value: '7' },
+					{ name: 'Last 15 Days', value: '15' },
+					{ name: 'Last 30 Days', value: '30' },
+				],
+			},
+		],
+	}),
 	...getManyFields(show(['getSystemLogs'])),
 	{
 		displayName: 'Return All',

@@ -215,8 +215,10 @@ const ops: BuiltOperation[] = [
 				type: 'string',
 				key: 'message',
 				rows: 4,
+				required: true,
+				showWhen: { whatsAppType: ['session'] },
 				default: '',
-				description: "For free text: the text to send. Smart codes work.",
+				description: 'The text to send. Smart codes work.',
 			},
 		],
 		options: [

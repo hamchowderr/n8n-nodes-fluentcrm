@@ -9,6 +9,7 @@ import { NodeOperationError } from 'n8n-workflow';
 import { contactStatusOptions } from '../../shared/descriptions';
 import { operationRouting } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * Imports: CSV files (contacts and companies), the import sources FluentCRM and its
@@ -32,8 +33,11 @@ function parseJson(
 	name: string,
 	label: string,
 	fallback = '{}',
+	collection?: string,
 ): unknown {
-	const raw = context.getNodeParameter(name, fallback);
+	const raw = collection
+		? optionalParameter<unknown>(context, name, collection, fallback)
+		: context.getNodeParameter(name, fallback);
 	if (typeof raw !== 'string') return raw;
 	try {
 		return JSON.parse(raw || fallback);
@@ -44,8 +48,13 @@ function parseJson(
 	}
 }
 
-function jsonObject(context: IExecuteSingleFunctions, name: string, label: string): IDataObject {
-	const value = parseJson(context, name, label);
+function jsonObject(
+	context: IExecuteSingleFunctions,
+	name: string,
+	label: string,
+	collection?: string,
+): IDataObject {
+	const value = parseJson(context, name, label, '{}', collection);
 	if (!value || typeof value !== 'object' || Array.isArray(value)) {
 		throw new NodeOperationError(context.getNode(), `'${label}' isn't a JSON object`, {
 			description: `Give a JSON object in '${label}'.`,
@@ -81,7 +90,7 @@ export async function csvUploadBody(
 		new Blob([new Uint8Array(buffer)], { type: binary.mimeType || 'text/csv' }),
 		binary.fileName ?? 'contacts.csv',
 	);
-	form.append('delimiter', this.getNodeParameter('delimiter', 'comma') as string);
+	form.append('delimiter', optionalParameter(this, 'delimiter', 'uploadCsvOptions', 'comma'));
 	form.append('type', this.getNodeParameter('csvType', 'contact') as string);
 	const headers = { ...((requestOptions.headers as IDataObject) ?? {}) };
 	delete headers['Content-Type'];
@@ -117,8 +126,8 @@ export function contactCsvBody(this: IExecuteSingleFunctions, page: number): IDa
 	return {
 		file: this.getNodeParameter('csvFile'),
 		map: columnMap(this),
-		tags: (this.getNodeParameter('tags', []) as string[]) ?? [],
-		lists: (this.getNodeParameter('lists', []) as string[]) ?? [],
+		tags: optionalParameter<string[]>(this, 'tags', 'csvImportOptions', []) ?? [],
+		lists: optionalParameter<string[]>(this, 'lists', 'csvImportOptions', []) ?? [],
 		new_status: this.getNodeParameter('status', 'subscribed'),
 		update: options.update === true || options.existing_only === true ? 'true' : 'false',
 		double_optin_email: yes(options.double_optin_email),
@@ -126,7 +135,7 @@ export function contactCsvBody(this: IExecuteSingleFunctions, page: number): IDa
 		force_update_status: yes(options.force_update_status),
 		existing_only: yes(options.existing_only),
 		keep_existing_data: yes(options.keep_existing_data),
-		delimiter: this.getNodeParameter('delimiter', 'comma'),
+		delimiter: optionalParameter(this, 'delimiter', 'csvImportOptions', 'comma'),
 		importing_page: page,
 	};
 }
@@ -136,9 +145,13 @@ export function companyCsvBody(this: IExecuteSingleFunctions, page: number): IDa
 	return {
 		file: this.getNodeParameter('csvFile'),
 		map: columnMap(this),
-		update: (this.getNodeParameter('updateCompanies', false) as boolean) ? 'yes' : 'no',
-		create_owner: (this.getNodeParameter('createOwner', false) as boolean) ? 'yes' : 'no',
-		delimiter: this.getNodeParameter('delimiter', 'comma'),
+		update: optionalParameter(this, 'updateCompanies', 'importCompanyCsvOptions', false)
+			? 'yes'
+			: 'no',
+		create_owner: optionalParameter(this, 'createOwner', 'importCompanyCsvOptions', false)
+			? 'yes'
+			: 'no',
+		delimiter: optionalParameter(this, 'delimiter', 'importCompanyCsvOptions', 'comma'),
 		importing_page: page,
 	};
 }
@@ -196,7 +209,7 @@ export async function sourceQuery(
 		...requestOptions,
 		qs: {
 			...((requestOptions.qs as IDataObject) ?? {}),
-			...phpQuery(jsonObject(this, 'sourceQuery', 'Source Options')),
+			...phpQuery(jsonObject(this, 'sourceQuery', 'Source Options', 'getSourceOptions')),
 		},
 	};
 }
@@ -410,6 +423,109 @@ const MIGRATOR_OPS = [
 	'verifyMigrator',
 ];
 
+const DELIMITER: INodeProperties = {
+	displayName: 'Delimiter',
+	name: 'delimiter',
+	type: 'options',
+	default: 'comma',
+	description: 'What separates the columns in the file',
+	options: [
+		{ name: 'Comma', value: 'comma' },
+		{ name: 'Semicolon', value: 'semicolon' },
+	],
+};
+
+const LISTS: INodeProperties = {
+	displayName: 'List Names or IDs',
+	name: 'lists',
+	type: 'multiOptions',
+	typeOptions: { loadOptionsMethod: 'getLists' },
+	default: [],
+	description:
+		'Lists to add the contacts to. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+};
+
+const TAGS: INodeProperties = {
+	displayName: 'Tag Names or IDs',
+	name: 'tags',
+	type: 'multiOptions',
+	typeOptions: { loadOptionsMethod: 'getTags' },
+	default: [],
+	description:
+		'Tags to give the contacts. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+};
+
+const UPDATE_COMPANIES: INodeProperties = {
+	displayName: 'Update Existing Companies',
+	name: 'updateCompanies',
+	type: 'boolean',
+	default: false,
+	description: 'Whether companies that already exist are updated from the file',
+};
+
+const CREATE_OWNER: INodeProperties = {
+	displayName: 'Create Owner Contacts',
+	name: 'createOwner',
+	type: 'boolean',
+	default: false,
+	description: "Whether to create a contact for each company's owner email",
+};
+
+const SOURCE_QUERY: INodeProperties = {
+	displayName: 'Source Options',
+	name: 'sourceQuery',
+	type: 'json',
+	default: '{}',
+	description:
+		'Extra options as JSON, sent in the query string. For WordPress users: {"summary": "yes", "config": {"roles": ["subscriber"]}} returns a count.',
+};
+
+/** The contact CSV import's Options on node version 1. */
+const CSV_IMPORT_OPTIONS: INodeProperties[] = [
+	{
+		displayName: 'Change Status of Existing Contacts',
+		name: 'force_update_status',
+		type: 'boolean',
+		default: false,
+		description: "Whether existing contacts also get 'Contact Status'",
+	},
+	{
+		displayName: 'Import Silently',
+		name: 'import_silently',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to skip automations that list and tag changes would start',
+	},
+	{
+		displayName: 'Keep Existing Data',
+		name: 'keep_existing_data',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to fill only empty fields of existing contacts',
+	},
+	{
+		displayName: 'Only Update Existing Contacts',
+		name: 'existing_only',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to skip rows whose email is not in FluentCRM yet',
+	},
+	{
+		displayName: 'Send Double Opt-In Email',
+		name: 'double_optin_email',
+		type: 'boolean',
+		default: false,
+		description: 'Whether pending contacts get the confirmation email',
+	},
+	{
+		displayName: 'Update Existing Contacts',
+		name: 'update',
+		type: 'boolean',
+		default: false,
+		description: 'Whether contacts that already exist are updated from the file',
+	},
+];
+
 export const importFields: INodeProperties[] = [
 	{
 		displayName: 'Input Binary Field',
@@ -432,18 +548,6 @@ export const importFields: INodeProperties[] = [
 			{ name: 'Contacts', value: 'contact' },
 		],
 		displayOptions: { show: show(['uploadCsv']) },
-	},
-	{
-		displayName: 'Delimiter',
-		name: 'delimiter',
-		type: 'options',
-		default: 'comma',
-		description: 'What separates the columns in the file',
-		options: [
-			{ name: 'Comma', value: 'comma' },
-			{ name: 'Semicolon', value: 'semicolon' },
-		],
-		displayOptions: { show: show(['uploadCsv', ...CSV_IMPORTS]) },
 	},
 	{
 		displayName: 'File',
@@ -474,94 +578,22 @@ export const importFields: INodeProperties[] = [
 		description: 'The status new contacts get',
 		displayOptions: { show: show(['importContactCsv']) },
 	},
-	{
-		displayName: 'List Names or IDs',
-		name: 'lists',
-		type: 'multiOptions',
-		typeOptions: { loadOptionsMethod: 'getLists' },
-		default: [],
-		description:
-			'Lists to add the contacts to. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-		displayOptions: { show: show(['importContactCsv']) },
-	},
-	{
-		displayName: 'Tag Names or IDs',
-		name: 'tags',
-		type: 'multiOptions',
-		typeOptions: { loadOptionsMethod: 'getTags' },
-		default: [],
-		description:
-			'Tags to give the contacts. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-		displayOptions: { show: show(['importContactCsv']) },
-	},
-	{
-		displayName: 'Options',
-		name: 'csvImportOptions',
-		type: 'collection',
-		placeholder: 'Add Option',
-		default: {},
-		displayOptions: { show: show(['importContactCsv']) },
-		options: [
-			{
-				displayName: 'Change Status of Existing Contacts',
-				name: 'force_update_status',
-				type: 'boolean',
-				default: false,
-				description: "Whether existing contacts also get 'Contact Status'",
-			},
-			{
-				displayName: 'Import Silently',
-				name: 'import_silently',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to skip automations that list and tag changes would start',
-			},
-			{
-				displayName: 'Keep Existing Data',
-				name: 'keep_existing_data',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to fill only empty fields of existing contacts',
-			},
-			{
-				displayName: 'Only Update Existing Contacts',
-				name: 'existing_only',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to skip rows whose email is not in FluentCRM yet',
-			},
-			{
-				displayName: 'Send Double Opt-In Email',
-				name: 'double_optin_email',
-				type: 'boolean',
-				default: false,
-				description: 'Whether pending contacts get the confirmation email',
-			},
-			{
-				displayName: 'Update Existing Contacts',
-				name: 'update',
-				type: 'boolean',
-				default: false,
-				description: 'Whether contacts that already exist are updated from the file',
-			},
-		],
-	},
-	{
-		displayName: 'Update Existing Companies',
-		name: 'updateCompanies',
-		type: 'boolean',
-		default: false,
-		description: 'Whether companies that already exist are updated from the file',
-		displayOptions: { show: show(['importCompanyCsv']) },
-	},
-	{
-		displayName: 'Create Owner Contacts',
-		name: 'createOwner',
-		type: 'boolean',
-		default: false,
-		description: "Whether to create a contact for each company's owner email",
-		displayOptions: { show: show(['importCompanyCsv']) },
-	},
+	...movedIntoCollection({
+		collection: 'uploadCsvOptions',
+		show: show(['uploadCsv']),
+		moved: [DELIMITER],
+	}),
+	...movedIntoCollection({
+		collection: 'csvImportOptions',
+		show: show(['importContactCsv']),
+		moved: [DELIMITER, LISTS, TAGS],
+		existing: CSV_IMPORT_OPTIONS,
+	}),
+	...movedIntoCollection({
+		collection: 'importCompanyCsvOptions',
+		show: show(['importCompanyCsv']),
+		moved: [DELIMITER, UPDATE_COMPANIES, CREATE_OWNER],
+	}),
 	{
 		displayName: 'Source',
 		name: 'importSource',
@@ -572,15 +604,11 @@ export const importFields: INodeProperties[] = [
 		description: "The source's key from 'Get Sources'",
 		displayOptions: { show: show(['getSource', 'importFromSource']) },
 	},
-	{
-		displayName: 'Source Options',
-		name: 'sourceQuery',
-		type: 'json',
-		default: '{}',
-		description:
-			'Extra options as JSON, sent in the query string. For WordPress users: {"summary": "yes", "config": {"roles": ["subscriber"]}} returns a count.',
-		displayOptions: { show: show(['getSource']) },
-	},
+	...movedIntoCollection({
+		collection: 'getSourceOptions',
+		show: show(['getSource']),
+		moved: [SOURCE_QUERY],
+	}),
 	{
 		displayName: 'Config',
 		name: 'sourceConfig',

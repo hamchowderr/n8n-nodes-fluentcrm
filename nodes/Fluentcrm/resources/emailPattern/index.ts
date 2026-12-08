@@ -13,6 +13,7 @@ import {
 	operationRouting,
 } from '../../shared/routing';
 import { moreEmailPatternFields, moreEmailPatternOperations } from './more';
+import { movedIntoCollection } from '../../shared/versioning';
 
 /**
  * Email patterns: reusable blocks for the email editor, grouped by category.
@@ -304,15 +305,23 @@ export const emailPatternFields: INodeProperties[] = [
 		],
 	},
 	...getManyFields(show(['getAll'])),
-	{
-		displayName: 'Search',
-		name: 'search',
-		type: 'string',
-		default: '',
-		placeholder: 'e.g. footer',
-		description: 'Only return patterns whose title or content contains this text',
-		displayOptions: { show: show(['getAll']) },
-		routing: { send: { type: 'query', property: 'search' } },
-	},
+	...movedIntoCollection({
+		collection: 'getAllFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getAll']),
+		moved: [
+			{
+				displayName: 'Search',
+				name: 'search',
+				type: 'string',
+				default: '',
+				placeholder: 'e.g. footer',
+				description: 'Only return patterns whose title or content contains this text',
+				displayOptions: { show: show(['getAll']) },
+				routing: { send: { type: 'query', property: 'search' } },
+			},
+		],
+	}),
 	...moreEmailPatternFields,
 ];

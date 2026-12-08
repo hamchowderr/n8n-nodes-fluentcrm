@@ -207,6 +207,8 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 | FluentCRM Pro | Needed only for operations marked FluentCRM Pro (tested on Pro 3.3.5) |
 | n8n-workflow  | Tested with 3.4.1                                                     |
 
+The node is at version 2 since 0.6.0: optional fields sit in collections (Options, Filters, Additional Fields). Workflows saved with version 1 keep their old fields and behaviour.
+
 ---
 
 ## 🧭 Usage
@@ -229,6 +231,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 - **Import to Contacts** for WordPress users imports every user with the chosen roles, 100 per request, and returns how many there were.
 - **Abandoned Cart** needs abandoned cart tracking turned on in FluentCRM with a connected store.
 - **Webhook** is FluentCRM's incoming webhook: Create returns a URL that creates or updates a contact when data is posted to it. It does not notify n8n of anything.
+- **Return All** follows FluentCRM's pages for you. A few calls can't page in FluentCRM (Search Unattached Contacts, WordPress User Get Many, Get Archived Campaign Options, up to 100; Get Cart Products, up to 20), so they have only **Limit**.
 - **Update** for a tag, list, label, webhook, company, email sequence, template, email pattern or campaign changes only the fields you set. The node reads the current title or name first because FluentCRM requires it on every update.
 
 ---

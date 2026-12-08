@@ -8,6 +8,7 @@ import type {
 import { contactStatusOptions } from '../../shared/descriptions';
 import { operationRouting } from '../../shared/routing';
 import { fluentApiRequest } from '../../shared/transport';
+import { movedIntoCollection, optionalParameter } from '../../shared/versioning';
 
 /**
  * WordPress users on the site, and importing them as contacts.
@@ -34,8 +35,8 @@ export async function importBody(
 	const options = this.getNodeParameter('importOptions', {}) as IDataObject;
 	const body: IDataObject = {
 		roles: roleList.call(this),
-		tags: (this.getNodeParameter('tags', []) as string[]) ?? [],
-		lists: (this.getNodeParameter('lists', []) as string[]) ?? [],
+		tags: optionalParameter<string[]>(this, 'tags', 'importOptions', []) ?? [],
+		lists: optionalParameter<string[]>(this, 'lists', 'importOptions', []) ?? [],
 		new_status: this.getNodeParameter('status', 'subscribed'),
 		update: options.update === false ? 'no' : 'yes',
 		double_optin_email: options.double_optin_email === true ? 'yes' : 'no',
@@ -131,6 +132,51 @@ export async function roleItems(
 	}));
 }
 
+const LISTS: INodeProperties = {
+	displayName: 'List Names or IDs',
+	name: 'lists',
+	type: 'multiOptions',
+	typeOptions: { loadOptionsMethod: 'getLists' },
+	default: [],
+	description:
+		'Lists to add the contacts to. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+};
+
+const TAGS: INodeProperties = {
+	displayName: 'Tag Names or IDs',
+	name: 'tags',
+	type: 'multiOptions',
+	typeOptions: { loadOptionsMethod: 'getTags' },
+	default: [],
+	description:
+		'Tags to give the contacts. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+};
+
+/** Import's Options on node version 1. */
+const IMPORT_OPTIONS: INodeProperties[] = [
+	{
+		displayName: 'Import Silently',
+		name: 'import_silently',
+		type: 'boolean',
+		default: false,
+		description: 'Whether to skip automations that list and tag changes would start',
+	},
+	{
+		displayName: 'Send Double Opt-In Email',
+		name: 'double_optin_email',
+		type: 'boolean',
+		default: false,
+		description: 'Whether pending contacts get the confirmation email',
+	},
+	{
+		displayName: 'Update Existing Contacts',
+		name: 'update',
+		type: 'boolean',
+		default: true,
+		description: 'Whether contacts that already exist are updated from their WordPress user',
+	},
+];
+
 export const wpUserFields: INodeProperties[] = [
 	{
 		displayName: 'Roles',
@@ -162,55 +208,10 @@ export const wpUserFields: INodeProperties[] = [
 		description: 'The status new contacts get',
 		displayOptions: { show: show(['import']) },
 	},
-	{
-		displayName: 'List Names or IDs',
-		name: 'lists',
-		type: 'multiOptions',
-		typeOptions: { loadOptionsMethod: 'getLists' },
-		default: [],
-		description:
-			'Lists to add the contacts to. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-		displayOptions: { show: show(['import']) },
-	},
-	{
-		displayName: 'Tag Names or IDs',
-		name: 'tags',
-		type: 'multiOptions',
-		typeOptions: { loadOptionsMethod: 'getTags' },
-		default: [],
-		description:
-			'Tags to give the contacts. Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-		displayOptions: { show: show(['import']) },
-	},
-	{
-		displayName: 'Options',
-		name: 'importOptions',
-		type: 'collection',
-		placeholder: 'Add Option',
-		default: {},
-		displayOptions: { show: show(['import']) },
-		options: [
-			{
-				displayName: 'Import Silently',
-				name: 'import_silently',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to skip automations that list and tag changes would start',
-			},
-			{
-				displayName: 'Send Double Opt-In Email',
-				name: 'double_optin_email',
-				type: 'boolean',
-				default: false,
-				description: 'Whether pending contacts get the confirmation email',
-			},
-			{
-				displayName: 'Update Existing Contacts',
-				name: 'update',
-				type: 'boolean',
-				default: true,
-				description: 'Whether contacts that already exist are updated from their WordPress user',
-			},
-		],
-	},
+	...movedIntoCollection({
+		collection: 'importOptions',
+		show: show(['import']),
+		moved: [LISTS, TAGS],
+		existing: IMPORT_OPTIONS,
+	}),
 ];

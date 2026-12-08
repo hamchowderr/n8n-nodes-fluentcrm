@@ -37,6 +37,7 @@ import {
 	trackEventContact,
 	upsertResult,
 } from './hooks';
+import { movedIntoCollection } from '../../shared/versioning';
 
 const show = (operation: string[]) => ({ resource: ['contact'], operation });
 
@@ -305,6 +306,7 @@ export const contactOperations: INodeProperties = {
 			routing: operationRouting({
 				method: 'GET',
 				path: '/subscribers/search-contacts',
+				pager: { sizeKey: 'limit', pageSize: 100, mode: 'offset', stepKey: 'offset' },
 				postReceive: [searchResults, simplify(CONTACT_SIMPLE_FIELDS)],
 			}),
 		},
@@ -489,16 +491,7 @@ export const contactFieldsDescription: INodeProperties[] = [
 		displayOptions: { show: show(['search']) },
 		routing: { send: { type: 'query', property: 'search' } },
 	},
-	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		typeOptions: { minValue: 1 },
-		default: 50,
-		description: 'Max number of results to return',
-		displayOptions: { show: show(['search']) },
-		routing: { send: { type: 'query', property: 'limit' } },
-	},
+	...localLimitFields(show(['search'])),
 	{
 		displayName: 'Subject',
 		name: 'subject',
@@ -866,21 +859,29 @@ export const contactFieldsDescription: INodeProperties[] = [
 		displayOptions: { show: show(['getPurchaseHistory']) },
 		routing: { send: { type: 'query', property: 'provider' } },
 	},
-	{
-		displayName: 'Email Filter',
-		name: 'emailFilter',
-		type: 'options',
-		options: [
-			{ name: 'All', value: '' },
-			{ name: 'Clicked', value: 'click' },
-			{ name: 'Opened', value: 'open' },
-			{ name: 'Unopened', value: 'unopened' },
+	...movedIntoCollection({
+		collection: 'getEmailsFilters',
+		displayName: 'Filters',
+		placeholder: 'Add Filter',
+		show: show(['getEmails']),
+		moved: [
+			{
+				displayName: 'Email Filter',
+				name: 'emailFilter',
+				type: 'options',
+				options: [
+					{ name: 'All', value: '' },
+					{ name: 'Clicked', value: 'click' },
+					{ name: 'Opened', value: 'open' },
+					{ name: 'Unopened', value: 'unopened' },
+				],
+				default: '',
+				description: 'Only return emails the contact opened, clicked or did not open',
+				displayOptions: { show: show(['getEmails']) },
+				routing: { send: { type: 'query', property: 'filter' } },
+			},
 		],
-		default: '',
-		description: 'Only return emails the contact opened, clicked or did not open',
-		displayOptions: { show: show(['getEmails']) },
-		routing: { send: { type: 'query', property: 'filter' } },
-	},
+	}),
 	...getManyFields(show(['getEmails', 'getTrackingEvents', 'getUrlClicks'])),
 	...localLimitFields(show(['getFormSubmissions', 'getPurchaseHistory'])),
 	...outputFields(show(['getEmails']), EMAIL_FIELDS),
