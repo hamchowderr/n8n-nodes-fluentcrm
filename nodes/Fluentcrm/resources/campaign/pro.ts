@@ -227,6 +227,7 @@ const ops: BuiltOperation[] = [
 		path: '/campaigns-pro/posts',
 		pro: true,
 		rootProperty: 'posts',
+		pager: { sizeKey: 'per_page', pageSize: 100, mode: 'offset', stepKey: 'offset' },
 		options: [
 			{
 				displayName: 'Post Type',
@@ -244,6 +245,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 5,
 				description: 'How many posts to return. -1 returns all.',
+				v1Only: true,
 			},
 			{
 				displayName: 'Offset',
@@ -252,6 +254,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 0,
 				description: 'How many posts to skip first',
+				v1Only: true,
 			},
 			{
 				displayName: 'Order By',

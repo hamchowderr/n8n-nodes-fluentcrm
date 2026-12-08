@@ -222,6 +222,8 @@ export async function tagActionsLoop(
 	return [{ json: { processed_contacts: processed, total_count: total, pages: page } }];
 }
 
+const RECIPIENTS_CHANGE_HINT = 'The recipient settings to change. ' + RECIPIENTS_HINT;
+
 const ops: BuiltOperation[] = [
 	{
 		value: 'getAll',
@@ -914,7 +916,7 @@ export const messageCampaignFields: INodeProperties[] = [
 				name: 'recipients',
 				type: 'json',
 				default: RECIPIENTS_DEFAULT,
-				description: `The recipient settings to change. ${RECIPIENTS_HINT}`,
+				description: RECIPIENTS_CHANGE_HINT,
 			},
 			{
 				displayName: 'Title',

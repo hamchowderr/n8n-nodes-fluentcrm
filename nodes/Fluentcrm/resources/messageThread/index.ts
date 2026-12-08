@@ -92,7 +92,7 @@ const ops: BuiltOperation[] = [
 				name: 'contact_id',
 				type: 'number',
 				default: 0,
-				description: "The contact to message. Their phone number is used.",
+				description: 'The contact to message. Their phone number is used.',
 			},
 			{
 				displayName: 'Phone Number',
@@ -109,11 +109,19 @@ const ops: BuiltOperation[] = [
 		name: 'Get Messages',
 		action: 'Get conversation messages',
 		description:
-			"List a conversation's messages, oldest first within the page. Doesn't mark them read.",
+			"List a conversation's messages, newest first in pages of 100, each page oldest first. Doesn't mark them read.",
 		method: 'GET',
 		path: '/messaging/threads/{threadId}/messages',
 		pro: true,
 		rootProperty: 'messages',
+		pager: {
+			sizeKey: 'per_page',
+			pageSize: 100,
+			mode: 'cursor',
+			stepKey: 'before',
+			// Each page is oldest first; the next page is older than its first message.
+			cursorOf: (items) => items[0]?.json.id,
+		},
 		fields: [THREAD_ID],
 		options: [
 			{
@@ -123,6 +131,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 0,
 				description: 'Only messages older than this message, to page back',
+				v1Only: true,
 			},
 			{
 				displayName: 'Page Size',
@@ -131,6 +140,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 25,
 				description: 'How many messages to return, 1 to 100',
+				v1Only: true,
 			},
 		],
 	},

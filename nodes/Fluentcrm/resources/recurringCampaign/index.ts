@@ -26,6 +26,9 @@ const SETTINGS_DEFAULT =
 const SETTINGS_HINT =
 	"As JSON: 'scheduling_settings' (type daily, weekly or monthly; time 'HH:MM'; day such as 'mon' or a day of the month; send_automatically yes or no), 'subscribers_settings' (subscribers and excludedSubscribers as list/tag rows, sending_filter) and 'sending_conditions'.";
 
+const SETTINGS_CHANGE_HINT =
+	'The settings to change. Keys you leave out keep their values. ' + SETTINGS_HINT;
+
 const CAMPAIGN_ID: FieldSpec = {
 	displayName: 'Recurring Campaign ID',
 	name: 'recurringCampaignId',
@@ -334,7 +337,7 @@ const ops: BuiltOperation[] = [
 				type: 'json',
 				in: 'none',
 				default: '{}',
-				description: `The settings to change. Keys you leave out keep their values. ${SETTINGS_HINT}`,
+				description: SETTINGS_CHANGE_HINT,
 			},
 		],
 		options: [
