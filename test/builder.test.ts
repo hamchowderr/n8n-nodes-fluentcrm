@@ -1,0 +1,202 @@
+import type { IDataObject, IExecuteSingleFunctions, INode } from 'n8n-workflow';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	buildResource,
+	entriesAt,
+	mapFields,
+	type BuiltOperation,
+} from '../nodes/Fluentcrm/shared/builder';
+import { managerItems, messagingSettingsBody } from '../nodes/Fluentcrm/resources/setting/pro';
+
+const node: INode = {
+	id: 'node-1',
+	name: 'FluentCRM',
+	type: 'n8n-nodes-fluentcrm.fluentcrm',
+	typeVersion: 1,
+	position: [0, 0],
+	parameters: {},
+};
+
+function context(
+	parameters: IDataObject,
+	responses: Array<{ statusCode: number; body: unknown }> = [],
+): { ctx: IExecuteSingleFunctions; request: ReturnType<typeof vi.fn> } {
+	const request = vi.fn();
+	for (const response of responses) request.mockResolvedValueOnce(response);
+	const partial: Partial<IExecuteSingleFunctions> = {
+		getNode: () => node,
+		getItemIndex: () => 0,
+		getNodeParameter: ((name: string, fallback?: unknown) =>
+			name in parameters
+				? parameters[name]
+				: fallback) as IExecuteSingleFunctions['getNodeParameter'],
+		helpers: {
+			httpRequestWithAuthentication: request,
+		} as unknown as IExecuteSingleFunctions['helpers'],
+	};
+	return { ctx: partial as IExecuteSingleFunctions, request };
+}
+
+const op: BuiltOperation = {
+	value: 'save',
+	name: 'Save',
+	action: 'Save thing',
+	description: 'Save a thing',
+	method: 'POST',
+	path: '/things',
+	fixedBody: { kind: 'x' },
+	fields: [
+		{ name: 'thingId', displayName: 'Thing ID', type: 'number', in: 'path', description: 'ID' },
+		{ name: 'title', displayName: 'Title', type: 'string', description: 'Title' },
+		{
+			name: 'email',
+			displayName: 'Email',
+			type: 'string',
+			key: 'manager.email',
+			description: 'Email',
+		},
+		{
+			name: 'perms',
+			displayName: 'Permissions',
+			type: 'string',
+			key: 'manager.permissions',
+			list: true,
+			description: 'Perms',
+		},
+		{ name: 'active', displayName: 'Active', type: 'boolean', description: 'Whether' },
+		{ name: 'note', displayName: 'Note', type: 'string', description: 'Note' },
+		{ name: 'meta', displayName: 'Meta', type: 'json', description: 'Meta' },
+		{ name: 'page', displayName: 'Page', type: 'number', in: 'query', description: 'Page' },
+	],
+	options: [{ name: 'tag', displayName: 'Tag', type: 'string', description: 'Tag' }],
+};
+
+describe('table builder', () => {
+	it('maps fields into nested body keys, lists, JSON and the query', async () => {
+		const { ctx } = context({
+			thingId: 5,
+			title: 'Hi',
+			email: 'a@b.c',
+			perms: 'one, two,,',
+			active: false,
+			note: '',
+			meta: '{"a":1}',
+			page: 2,
+			saveOptions: { tag: 'vip' },
+		});
+		const out = await mapFields(op).call(ctx, { url: '/things', method: 'POST' });
+		expect(out.body).toEqual({
+			kind: 'x',
+			title: 'Hi',
+			manager: { email: 'a@b.c', permissions: ['one', 'two'] },
+			active: false,
+			meta: { a: 1 },
+			tag: 'vip',
+		});
+		expect(out.qs).toEqual({ page: 2 });
+	});
+
+	it('rejects JSON that is not an object', async () => {
+		const { ctx } = context({ meta: '[1]' });
+		await expect(mapFields(op).call(ctx, { url: '/things', method: 'POST' })).rejects.toThrow(
+			"'Meta' isn't a JSON object",
+		);
+	});
+
+	it('sends no body on GET and wraps the body when asked', async () => {
+		const { ctx } = context({ title: 'Hi' });
+		const get = await mapFields({ ...op, method: 'GET', fixedBody: undefined }).call(ctx, {});
+		expect(get.body).toBeUndefined();
+		const wrapped = await mapFields({ ...op, bodyWrap: 'settings', fixedBody: undefined }).call(
+			ctx,
+			{},
+		);
+		expect(wrapped.body).toEqual({ settings: { title: 'Hi', active: false } });
+	});
+
+	it('merges identical fields across operations and refuses clashes', () => {
+		const field = { name: 'x', displayName: 'X', type: 'string' as const, description: 'X' };
+		const a = { ...op, value: 'a', fields: [field], options: undefined };
+		const b = { ...op, value: 'b', fields: [field], options: undefined };
+		const built = buildResource('thing', [a, b]);
+		expect(built.fields).toHaveLength(1);
+		expect(built.fields[0].displayOptions?.show?.operation).toEqual(['a', 'b']);
+		expect(() =>
+			buildResource('thing', [a, { ...b, fields: [{ ...field, description: 'Other' }] }]),
+		).toThrow(/defined twice/);
+	});
+
+	it('marks Pro operations in the description', () => {
+		const built = buildResource('thing', [{ ...op, pro: true }]);
+		expect(built.operations[0].description).toBe('Requires FluentCRM Pro. Save a thing');
+	});
+
+	it('turns a map into one item per entry', async () => {
+		const { ctx } = context({});
+		const out = await entriesAt('rows', 'slug').call(
+			ctx,
+			[{ json: { rows: { a: { n: 1 }, b: 2 } } }],
+			{
+				statusCode: 200,
+				headers: {},
+				body: {},
+			},
+		);
+		expect(out.map((item) => item.json)).toEqual([
+			{ slug: 'a', n: 1 },
+			{ slug: 'b', value: 2 },
+		]);
+	});
+});
+
+describe('Pro settings', () => {
+	it('merges SMS changes over the current settings', async () => {
+		const { ctx, request } = context(
+			{ smsSettings: '{"enabled":"yes","twilio":{"from_number":"+100"}}' },
+			[
+				{
+					statusCode: 200,
+					body: {
+						settings: {
+							enabled: 'no',
+							sms_provider: 'twilio',
+							twilio: { account_sid: 'AC1', auth_token: '****', from_number: '' },
+						},
+					},
+				},
+			],
+		);
+		const out = await messagingSettingsBody('/campaign-pro-settings/sms', 'smsSettings').call(ctx, {
+			url: '/campaign-pro-settings/sms',
+			method: 'POST',
+		});
+		expect(request.mock.calls[0][1]).toMatchObject({
+			method: 'GET',
+			url: '/campaign-pro-settings/sms',
+		});
+		expect(out.body).toEqual({
+			settings: {
+				enabled: 'yes',
+				sms_provider: 'twilio',
+				twilio: { account_sid: 'AC1', auth_token: '****', from_number: '+100' },
+			},
+		});
+	});
+
+	it('refuses settings that are not a JSON object', async () => {
+		const { ctx } = context({ smsSettings: 'nope' });
+		await expect(
+			messagingSettingsBody('/campaign-pro-settings/sms', 'smsSettings').call(ctx, {}),
+		).rejects.toThrow("'Settings' isn't a JSON object");
+	});
+
+	it('returns one item per manager', async () => {
+		const { ctx } = context({});
+		const out = await managerItems.call(
+			ctx,
+			[{ json: { managers: { data: [{ id: 1 }, { id: 2 }] } } }],
+			{ statusCode: 200, headers: {}, body: {} },
+		);
+		expect(out.map((item) => item.json.id)).toEqual([1, 2]);
+	});
+});

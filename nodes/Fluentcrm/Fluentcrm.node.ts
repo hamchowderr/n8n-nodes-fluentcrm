@@ -8,6 +8,7 @@ import { companyNoteFields, companyNoteOperations } from './resources/companyNot
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
 import { customFieldFields, customFieldOperations } from './resources/customField';
+import { emailEditorFields, emailEditorOperations } from './resources/emailEditor';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
 import { aiFields, aiOperations } from './resources/ai';
@@ -65,6 +66,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
 					{ name: 'Custom Field', value: 'customField' },
+					{ name: 'Email Editor', value: 'emailEditor' },
 					{ name: 'Email Pattern', value: 'emailPattern' },
 					{ name: 'Email Sequence', value: 'sequence' },
 					{ name: 'Form', value: 'form' },
@@ -111,6 +113,8 @@ export class Fluentcrm implements INodeType {
 			...labelFields,
 			webhookOperations,
 			...webhookFields,
+			emailEditorOperations,
+			...emailEditorFields,
 			emailPatternOperations,
 			...emailPatternFields,
 			reportOperations,
