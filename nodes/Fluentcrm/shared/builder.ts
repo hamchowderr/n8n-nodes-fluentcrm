@@ -12,6 +12,7 @@ import type {
 import { NodeOperationError } from 'n8n-workflow';
 import {
 	applyLimit,
+	applyLimitFromV2,
 	getManyFields,
 	localLimitFields,
 	operationRouting,
@@ -83,6 +84,8 @@ export interface BuiltOperation {
 	list?: 'paged' | 'local';
 	/** Return All/Limit for a route that pages its own way (offset, cursor, small pages). */
 	pager?: PagerSpec;
+	/** Return All and Limit only from node version 2 (version 1 kept its own paging options). */
+	listFromV2?: boolean;
 	/** A 'Limit' (no Return All) for a route that can't page: its size key and largest size. */
 	cap?: { sizeKey: string; max: number };
 	hint?: string;
@@ -275,7 +278,8 @@ export function buildResource(
 	const extra: INodeProperties[] = [];
 	for (const op of ops) {
 		const postReceive = [...(op.postReceive ?? [])];
-		if (op.list === 'local') postReceive.push(splitArrays, applyLimit);
+		if (op.list === 'local')
+			postReceive.push(splitArrays, op.listFromV2 ? applyLimitFromV2 : applyLimit);
 		operations.push({
 			name: op.name,
 			value: op.value,
@@ -290,7 +294,7 @@ export function buildResource(
 				rootProperty: op.rootProperty,
 				deleted: op.deleted,
 				simplifyFields: op.simplifyFields,
-				pager: op.pager,
+				pager: op.pager && op.listFromV2 ? { ...op.pager, fromV2: true } : op.pager,
 				preSend: [mapFields(op), ...(op.preSend ?? [])],
 				postReceive,
 			}),
@@ -323,7 +327,9 @@ export function buildResource(
 			});
 		}
 		if (op.list === 'paged') extra.push(...getManyFields(show));
-		if (op.list === 'local' || op.pager) extra.push(...localLimitFields(show));
+		if (op.list === 'local' || op.pager) {
+			extra.push(...localLimitFields(op.listFromV2 ? { ...show, ...FROM_V2 } : show));
+		}
 		if (op.options?.length) {
 			const entries = (list: FieldSpec[]) => list.map((field) => toProperty(field, {}));
 			const moved = op.options.filter((field) => field.moved);

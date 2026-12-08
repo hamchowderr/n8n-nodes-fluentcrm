@@ -114,6 +114,7 @@ const ops: BuiltOperation[] = [
 		path: '/messaging/threads/{threadId}/messages',
 		pro: true,
 		rootProperty: 'messages',
+		listFromV2: true,
 		pager: {
 			sizeKey: 'per_page',
 			pageSize: 100,

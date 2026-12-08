@@ -6,6 +6,7 @@ import type {
 } from 'n8n-workflow';
 import { buildResource, entriesAt, type BuiltOperation } from '../../shared/builder';
 import { fluentApiRequest } from '../../shared/transport';
+import { nodeVersion } from '../../shared/versioning';
 
 /**
  * FluentCRM Pro campaign actions and the email editor's dynamic content.
@@ -143,6 +144,23 @@ export function selectionLoop(operation: string) {
 	};
 }
 
+/**
+ * preSend for Get Products: the route has no page, but WooCommerce takes -1 for
+ * every product, so 'Return All' asks for -1 and 'Limit' for that many.
+ */
+export async function productCount(
+	this: IExecuteSingleFunctions,
+	requestOptions: IHttpRequestOptions,
+): Promise<IHttpRequestOptions> {
+	if (nodeVersion(this) < 2) return requestOptions;
+	const returnAll = this.getNodeParameter('returnAll', false) as boolean;
+	const perPage = returnAll ? -1 : Number(this.getNodeParameter('limit', 50));
+	return {
+		...requestOptions,
+		qs: { ...((requestOptions.qs as IDataObject) ?? {}), per_page: perPage },
+	};
+}
+
 const ops: BuiltOperation[] = [
 	{
 		value: 'resendEmails',
@@ -227,6 +245,7 @@ const ops: BuiltOperation[] = [
 		path: '/campaigns-pro/posts',
 		pro: true,
 		rootProperty: 'posts',
+		listFromV2: true,
 		pager: { sizeKey: 'per_page', pageSize: 100, mode: 'offset', stepKey: 'offset' },
 		options: [
 			{
@@ -321,6 +340,9 @@ const ops: BuiltOperation[] = [
 		path: '/campaigns-pro/products',
 		pro: true,
 		rootProperty: 'products',
+		listFromV2: true,
+		list: 'local',
+		preSend: [productCount],
 		options: [
 			{
 				displayName: 'Per Page',
@@ -329,6 +351,7 @@ const ops: BuiltOperation[] = [
 				in: 'query',
 				default: 10,
 				description: 'How many products to return',
+				v1Only: true,
 			},
 			{
 				displayName: 'Category ID',

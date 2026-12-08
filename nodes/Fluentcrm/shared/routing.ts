@@ -18,6 +18,7 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { pathSegment } from './connection';
 import { failureInSuccess, fluentApiError } from './errors';
 import { fluentApiRequest, getPath, recordsAt } from './transport';
+import { nodeVersion } from './versioning';
 
 /**
  * Declarative routing helpers. Every operation's routing is built with
@@ -424,6 +425,11 @@ export interface PagerSpec {
 	stepKey: string;
 	/** For `cursor`: the next cursor, read from a page's items. Undefined stops. */
 	cursorOf?: (items: INodeExecutionData[]) => unknown;
+	/**
+	 * Page only from node version 2. Version 1 nodes keep the single request
+	 * they made before, with their own paging options.
+	 */
+	fromV2?: boolean;
 }
 
 /**
@@ -435,6 +441,7 @@ export function pagedBy(spec: PagerSpec) {
 		this: IExecutePaginationFunctions,
 		requestData: DeclarativeRestApiSettings.ResultOptions,
 	): Promise<INodeExecutionData[]> {
+		if (spec.fromV2 && nodeVersion(this) < 2) return await this.makeRoutingRequest(requestData);
 		const returnAll = this.getNodeParameter('returnAll', false) as boolean;
 		const limit = returnAll
 			? Number.POSITIVE_INFINITY
@@ -670,6 +677,15 @@ export const applyLimit: PostReceiveAction = async function (
 ): Promise<INodeExecutionData[]> {
 	if (this.getNodeParameter('returnAll', false) as boolean) return items;
 	return items.slice(0, Number(this.getNodeParameter('limit', 50)));
+};
+
+/** `applyLimit` for operations that have Return All and Limit only from node version 2. */
+export const applyLimitFromV2: PostReceiveAction = async function (
+	this: IExecuteSingleFunctions,
+	items: INodeExecutionData[],
+): Promise<INodeExecutionData[]> {
+	if (nodeVersion(this) < 2) return items;
+	return await applyLimit.call(this, items, {} as IN8nHttpFullResponse);
 };
 
 /** preSend factory: merges fixed values into the query string. */
