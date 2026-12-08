@@ -7,6 +7,8 @@ import {
 	type BuiltOperation,
 } from '../nodes/Fluentcrm/shared/builder';
 import { managerItems, messagingSettingsBody } from '../nodes/Fluentcrm/resources/setting/pro';
+import { segmentBody } from '../nodes/Fluentcrm/resources/dynamicSegment';
+import { exportRows, filterType } from '../nodes/Fluentcrm/resources/contact/export';
 
 const node: INode = {
 	id: 'node-1',
@@ -198,5 +200,65 @@ describe('Pro settings', () => {
 			{ statusCode: 200, headers: {}, body: {} },
 		);
 		expect(out.map((item) => item.json.id)).toEqual([1, 2]);
+	});
+});
+
+describe('dynamic segments and contact export', () => {
+	it('sends the segment as a JSON string', async () => {
+		const { ctx } = context({
+			segmentTitle: ' Austin ',
+			segmentFilters: '[[{"source":["subscriber","city"],"operator":"=","value":"Austin"}]]',
+		});
+		const out = await segmentBody.call(ctx, { url: '/dynamic-segments', method: 'POST' });
+		expect(JSON.parse((out.body as IDataObject).segment as string)).toEqual({
+			title: 'Austin',
+			filters: [[{ source: ['subscriber', 'city'], operator: '=', value: 'Austin' }]],
+		});
+	});
+
+	it('refuses filters that are not an array', async () => {
+		const { ctx } = context({ segmentTitle: 'A', segmentFilters: '{}' });
+		await expect(segmentBody.call(ctx, {})).rejects.toThrow("'Filters' isn't a JSON array");
+	});
+
+	it('switches to advanced filters when they are given', async () => {
+		const { ctx } = context({});
+		const out = await filterType.call(ctx, { body: { advanced_filters: [[{ a: 1 }]] } });
+		expect((out.body as IDataObject).filter_type).toBe('advanced');
+		const plain = await filterType.call(ctx, { body: { advanced_filters: [] } });
+		expect((plain.body as IDataObject).filter_type).toBeUndefined();
+	});
+
+	it('turns export rows into items and reads further pages', async () => {
+		const { ctx, request } = context({ exportColumns: 'id, email', exportOptions: { tags: '1' } }, [
+			{ statusCode: 200, body: { page: 2, rows: [['3', 'c@x.io']], has_more: false } },
+		]);
+		const out = await exportRows.call(
+			ctx,
+			[
+				{
+					json: {
+						page: 1,
+						headers: ['ID', 'Email'],
+						rows: [
+							['1', 'a@x.io'],
+							['2', 'b@x.io'],
+						],
+						has_more: true,
+					},
+				},
+			],
+			{ statusCode: 200, headers: {}, body: {} },
+		);
+		expect(out.map((item) => item.json)).toEqual([
+			{ ID: '1', Email: 'a@x.io' },
+			{ ID: '2', Email: 'b@x.io' },
+			{ ID: '3', Email: 'c@x.io' },
+		]);
+		expect(request.mock.calls[0][1]).toMatchObject({
+			method: 'POST',
+			url: '/subscribers-export',
+			body: { columns: ['id', 'email'], tags: ['1'], page: 2 },
+		});
 	});
 });

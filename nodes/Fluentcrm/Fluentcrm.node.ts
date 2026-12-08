@@ -8,6 +8,7 @@ import { companyNoteFields, companyNoteOperations } from './resources/companyNot
 import { contactFieldsDescription, contactOperations } from './resources/contact';
 import { contactNoteFields, contactNoteOperations } from './resources/contactNote';
 import { customFieldFields, customFieldOperations } from './resources/customField';
+import { dynamicSegmentFields, dynamicSegmentOperations } from './resources/dynamicSegment';
 import { emailEditorFields, emailEditorOperations } from './resources/emailEditor';
 import { emailPatternFields, emailPatternOperations } from './resources/emailPattern';
 import { formFields, formOperations } from './resources/form';
@@ -66,6 +67,7 @@ export class Fluentcrm implements INodeType {
 					{ name: 'Contact', value: 'contact' },
 					{ name: 'Contact Note', value: 'contactNote' },
 					{ name: 'Custom Field', value: 'customField' },
+					{ name: 'Dynamic Segment', value: 'dynamicSegment' },
 					{ name: 'Email Editor', value: 'emailEditor' },
 					{ name: 'Email Pattern', value: 'emailPattern' },
 					{ name: 'Email Sequence', value: 'sequence' },
@@ -113,6 +115,8 @@ export class Fluentcrm implements INodeType {
 			...labelFields,
 			webhookOperations,
 			...webhookFields,
+			dynamicSegmentOperations,
+			...dynamicSegmentFields,
 			emailEditorOperations,
 			...emailEditorFields,
 			emailPatternOperations,

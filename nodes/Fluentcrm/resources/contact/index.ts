@@ -25,6 +25,7 @@ import {
 	outputFields,
 } from '../../shared/routing';
 import { contactFields } from './fields';
+import { contactExportFields, contactExportOperations } from './export';
 import { moreContactFields, moreContactOperations } from './more';
 import {
 	deletedMany,
@@ -366,6 +367,7 @@ export const contactOperations: INodeProperties = {
 			}),
 		},
 		...moreContactOperations,
+		...contactExportOperations,
 	].sort((a, b) => a.name.localeCompare(b.name)),
 	default: 'create',
 };
@@ -883,4 +885,5 @@ export const contactFieldsDescription: INodeProperties[] = [
 	...localLimitFields(show(['getFormSubmissions', 'getPurchaseHistory'])),
 	...outputFields(show(['getEmails']), EMAIL_FIELDS),
 	...moreContactFields,
+	...contactExportFields,
 ];
