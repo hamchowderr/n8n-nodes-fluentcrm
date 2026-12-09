@@ -7,6 +7,7 @@ import {
 	type IPollFunctions,
 } from 'n8n-workflow';
 import { fluentApiRequest, getPath } from '../Fluentcrm/shared/transport';
+import { FROM_V2, V1_ONLY, nodeVersion } from '../Fluentcrm/shared/versioning';
 
 /**
  * Polling trigger. Template for other Fluent plugins: each "new" event is a
@@ -42,13 +43,26 @@ const UPDATED = {
 const stamp = (record: IDataObject) => String(record.updated_at ?? '');
 
 /**
+ * 'Include New Contacts': top level on version 1, in Options from version 2
+ * (n8n's review asks for optional fields in a collection).
+ */
+function includeNewContacts(this: IPollFunctions): boolean {
+	if (nodeVersion(this) < 2) return this.getNodeParameter('includeNew', false) as boolean;
+	const options = (this.getNodeParameter('options', {}) ?? {}) as IDataObject;
+	return options.includeNew === true;
+}
+
+const INCLUDE_NEW_DESCRIPTION =
+	'Whether to also start the workflow for contacts that were just added';
+
+/**
  * Updated Contact. State: `updatedContactAt` (the newest `updated_at` emitted)
  * and `updatedContactIds` (IDs emitted at exactly that time).
  */
 async function pollUpdated(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
 	const staticData = this.getWorkflowStaticData('node');
 	const isManual = this.getMode() === 'manual';
-	const includeNew = this.getNodeParameter('includeNew', false) as boolean;
+	const includeNew = includeNewContacts.call(this);
 	const lastAt = String(staticData.updatedContactAt ?? '');
 	const seen = new Set((staticData.updatedContactIds as number[] | undefined) ?? []);
 
@@ -101,7 +115,8 @@ export class FluentcrmTrigger implements INodeType {
 		name: 'fluentcrmTrigger',
 		icon: { light: 'file:../../icons/fluentcrm.svg', dark: 'file:../../icons/fluentcrm.dark.svg' },
 		group: ['trigger'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["event"]}}',
 		description: 'Starts the workflow when a contact is added or changed in FluentCRM',
 		defaults: {
@@ -137,8 +152,25 @@ export class FluentcrmTrigger implements INodeType {
 				name: 'includeNew',
 				type: 'boolean',
 				default: false,
-				description: 'Whether to also start the workflow for contacts that were just added',
-				displayOptions: { show: { event: ['updatedContact'] } },
+				description: INCLUDE_NEW_DESCRIPTION,
+				displayOptions: { show: { event: ['updatedContact'], ...V1_ONLY } },
+			},
+			{
+				displayName: 'Options',
+				name: 'options',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: { event: ['updatedContact'], ...FROM_V2 } },
+				options: [
+					{
+						displayName: 'Include New Contacts',
+						name: 'includeNew',
+						type: 'boolean',
+						default: false,
+						description: INCLUDE_NEW_DESCRIPTION,
+					},
+				],
 			},
 		],
 	};
