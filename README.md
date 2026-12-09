@@ -207,7 +207,7 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 | FluentCRM Pro | Needed only for operations marked FluentCRM Pro (tested on Pro 3.3.5) |
 | n8n-workflow  | Tested with 3.4.1                                                     |
 
-The node is at version 2 since 0.6.0: optional fields sit in collections (Options, Filters, Additional Fields). Workflows saved with version 1 keep their old fields and behaviour.
+The node is at version 2 since 0.6.0 (the trigger since 0.6.1): optional fields sit in collections (Options, Filters, Additional Fields). Workflows saved with version 1 keep their old fields and behaviour.
 
 ---
 

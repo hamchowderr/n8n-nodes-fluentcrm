@@ -16,16 +16,19 @@ function poller(
 	staticData: IDataObject,
 	pages: IDataObject[][],
 	parameters: IDataObject = { event: 'newContact' },
+	typeVersion = 1,
 ) {
 	const request = vi.fn();
 	for (const data of pages) {
 		request.mockResolvedValueOnce({ statusCode: 200, body: { subscribers: { data } } });
 	}
 	const partial: Partial<IPollFunctions> = {
-		getNode: () => node,
+		getNode: () => ({ ...node, typeVersion }),
 		getMode: () => mode,
 		getNodeParameter: ((name: string, fallback?: unknown) =>
-			name in parameters ? parameters[name] : fallback) as unknown as IPollFunctions['getNodeParameter'],
+			name in parameters
+				? parameters[name]
+				: fallback) as unknown as IPollFunctions['getNodeParameter'],
 		getWorkflowStaticData: () => staticData,
 		helpers: {
 			httpRequestWithAuthentication: request,
@@ -60,7 +63,9 @@ describe('FluentCRM Trigger', () => {
 
 	it('emits only new records, oldest first, and moves the cursor', async () => {
 		const state: IDataObject = { newContactLastId: 48 };
-		const { ctx, request } = poller('trigger', state, [[{ id: 51 }, { id: 50 }, { id: 49 }, { id: 48 }]]);
+		const { ctx, request } = poller('trigger', state, [
+			[{ id: 51 }, { id: 50 }, { id: 49 }, { id: 48 }],
+		]);
 		const out = await trigger.poll.call(ctx);
 		expect(out?.[0].map((item) => item.json.id)).toEqual([49, 50, 51]);
 		expect(state.newContactLastId).toBe(51);
@@ -93,12 +98,18 @@ describe('FluentCRM Trigger', () => {
 			const state: IDataObject = {};
 			const { ctx, request } = poller('trigger', state, [[c(7, '2026-12-02 10:00:00')]], updated);
 			expect(await trigger.poll.call(ctx)).toBeNull();
-			expect(request.mock.calls[0][1].qs).toMatchObject({ sort_by: 'updated_at', sort_type: 'DESC' });
+			expect(request.mock.calls[0][1].qs).toMatchObject({
+				sort_by: 'updated_at',
+				sort_type: 'DESC',
+			});
 			expect(state).toEqual({ updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] });
 		});
 
 		it('emits later changes and same-second changes not seen yet, oldest first', async () => {
-			const state: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] };
+			const state: IDataObject = {
+				updatedContactAt: '2026-12-02 10:00:00',
+				updatedContactIds: [7],
+			};
 			const { ctx } = poller(
 				'trigger',
 				state,
@@ -118,8 +129,16 @@ describe('FluentCRM Trigger', () => {
 		});
 
 		it('keeps the IDs already emitted when the newest time has not moved', async () => {
-			const state: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [7] };
-			const { ctx } = poller('trigger', state, [[c(9, '2026-12-02 10:00:00'), c(7, '2026-12-02 10:00:00')]], updated);
+			const state: IDataObject = {
+				updatedContactAt: '2026-12-02 10:00:00',
+				updatedContactIds: [7],
+			};
+			const { ctx } = poller(
+				'trigger',
+				state,
+				[[c(9, '2026-12-02 10:00:00'), c(7, '2026-12-02 10:00:00')]],
+				updated,
+			);
 			await trigger.poll.call(ctx);
 			expect(state.updatedContactIds).toEqual([7, 9]);
 		});
@@ -134,6 +153,43 @@ describe('FluentCRM Trigger', () => {
 			const again: IDataObject = { updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [] };
 			const withNew = poller('trigger', again, [[fresh]], { ...updated, includeNew: true });
 			expect((await trigger.poll.call(withNew.ctx))?.[0]).toHaveLength(1);
+		});
+
+		it('reads Include New Contacts from Options on version 2', async () => {
+			const fresh = c(11, '2026-12-02 10:01:00', '2026-12-02 10:01:00');
+			const start = () => ({ updatedContactAt: '2026-12-02 10:00:00', updatedContactIds: [] });
+			const off = poller('trigger', start(), [[fresh]], { ...updated, includeNew: true }, 2);
+			expect(await trigger.poll.call(off.ctx)).toBeNull();
+			const on = poller(
+				'trigger',
+				start(),
+				[[fresh]],
+				{ ...updated, options: { includeNew: true } },
+				2,
+			);
+			expect((await trigger.poll.call(on.ctx))?.[0]).toHaveLength(1);
+		});
+	});
+
+	describe('versions', () => {
+		const properties = trigger.description.properties;
+		it('defaults to version 2', () => {
+			expect(trigger.description.version).toEqual([1, 2]);
+			expect(trigger.description.defaultVersion).toBe(2);
+		});
+		it('has no optional field at the top level on version 2', () => {
+			const topLevel = properties.filter(
+				(property) =>
+					property.name === 'includeNew' &&
+					JSON.stringify(property.displayOptions?.show?.['@version']) === JSON.stringify([1]),
+			);
+			expect(topLevel).toHaveLength(1);
+			const options = properties.find((property) => property.name === 'options');
+			expect(options?.type).toBe('collection');
+			expect(options?.displayOptions?.show?.event).toEqual(['updatedContact']);
+			expect((options?.options as Array<{ name: string }>).map((o) => o.name)).toEqual([
+				'includeNew',
+			]);
 		});
 	});
 });
