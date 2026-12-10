@@ -6,12 +6,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://github.com/hamchowderr/n8n-nodes-fluentcrm#credentials"
+				"url": "https://github.com/otaku-solutions/n8n-nodes-fluentcrm#credentials"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://github.com/hamchowderr/n8n-nodes-fluentcrm#readme"
+				"url": "https://github.com/otaku-solutions/n8n-nodes-fluentcrm#readme"
 			}
 		]
 	}
